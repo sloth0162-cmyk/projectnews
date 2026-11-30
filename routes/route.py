@@ -31,6 +31,38 @@ def article(article_id):
         ), 404
 
     target_article = articles_data[0]
+    # Fetch article reactions
+    likes = 0
+    dislikes = 0
+    user_Reaction = None
+
+    try:
+        reactions_result=(
+            supabase
+            .table("article_reactions")
+            .select("*")
+            .eq("article_id", article_id)
+            .execute()
+        )
+        reactions =reactions_result.data or []
+
+        likes = sum(r["reaction"] == "like" for r in reactions)
+        dislikes = sum(r["reaction"] == "dislike" for r in reactions)
+
+        user = session.get("user")
+
+        if user:user_reaction = next(
+                 (
+                    r["reaction"]
+                    for r in reactions
+                    if str(r["user_id"]) == str(user["id"])
+                    ),
+                    None
+        )
+    except Exception as e:
+        print(f"Error fetching article reactions: {e}")
+
+    
 
     # Check whether the article is saved
     user = session.get("user")
@@ -76,5 +108,8 @@ def article(article_id):
         "article.html",
         article=target_article,
         related_articles=related_articles,
-        is_saved=is_saved
+        is_saved=is_saved,
+        likes=likes,
+        dislikes=dislikes,
+        user_reaction=user_reaction
     )
