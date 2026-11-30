@@ -228,7 +228,8 @@
         <!-- Article actions -->
         <div class="flex items-center justify-between sm:justify-end gap-3 w-full sm:w-auto pt-2.5 sm:pt-0 border-t sm:border-t-0 border-slate-100">
           <span class="text-xs text-slate-500 font-semibold whitespace-nowrap">
-            <i class="fa-regular fa-eye mr-1"></i>1 View
+            <i class="fa-regular fa-eye mr-1"></i>
+            <span>{{ article.views or 0 }} views</span>
           </span>
 
           <details class="sm:relative" id="article-menu">

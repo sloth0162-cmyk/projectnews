@@ -1,5 +1,28 @@
 # Changelog
 
+
+## Version 3.3
+**Date:** 28-11-2026
+
+### Fixed / Improved
+1. Improved the article page layout and fixed responsiveness issues affecting the three-dot menu on mobile devices.
+2. Improved article navigation and authentication handling for signed-out users attempting to save articles.
+3. Updated the Google login flow to redirect readers back to the article they were viewing after authentication.
+4. Improved the dashboard article cards by integrating article actions into the existing news layout.
+5. Refined the article interaction interface for desktop and mobile screens.
+
+### Added
+1. Added a three-dot article menu to the article page and dashboard news cards.
+2. Added a Share Article feature for copying article links.
+3. Added a Print / Download feature, allowing readers to print articles or save them as PDF through the browser.
+4. Added a Save Article feature connected to the saved-articles backend.
+5. Integrated saved-article functionality with the reader account system.
+6. Added sign-in prompts for readers who attempt to save articles while signed out.
+7. Added responsive article menus designed for both desktop and mobile devices.
+
+### Development Notes
+1. Completed the planned Version 3.3 article interaction interface.
+2. Like / Dislike functionality and article view tracking have been moved to Version 3.4, where the database integration and interaction logic will be implemented.
 ## Version 3.2
 **Date:** 25-11-2026
 

@@ -7,6 +7,8 @@ _SENSITIVE_ENV_HINTS = (
     "SUPABASE",
     "DATABASE"
 )
+import hmac
+from auth.reactions import reactions_bp
 from flask import Blueprint, Flask, jsonify, render_template, request, redirect, url_for, session, Response
 from agents.scraper_agent import scrape_news
 from agents.summarizer_agent import summarize_text
@@ -39,6 +41,7 @@ app.register_blueprint(article_bp)
 app.register_blueprint(second, url_prefix="/secondpage")
 app.register_blueprint(auth_bp)
 app.register_blueprint(saved_articles_bp)
+app.register_blueprint(reactions_bp)
 
 # -----------------------------
 # 🌐 Global News Context Processor
@@ -676,6 +679,78 @@ def run_finance_route():
     run_finance_pipeline(limit_per_source=2)
     return "✅ Finance pipeline executed successfully!"
 
+# -----------------------------
+# SIN Database API
+# -----------------------------
+import hmac
+
+# -----------------------------
+# SIN Database API
+# -----------------------------
+@app.route("/api/database", methods=["GET"])
+def sin_database():
+
+    # Get the existing token from Config
+    correct_token = Config.SIN_API_TOKEN
+
+    if not correct_token:
+        return jsonify({
+            "error": "SIN API token not configured"
+        }), 503
+
+    # Get the token sent by SIN
+    auth_header = request.headers.get("Authorization", "")
+
+    if not auth_header.startswith("Bearer "):
+        return jsonify({
+            "error": "Authorization token missing"
+        }), 401
+
+    supplied_token = auth_header.removeprefix("Bearer ").strip()
+
+    # Verify the token
+    if not hmac.compare_digest(
+        supplied_token.encode("utf-8"),
+        correct_token.encode("utf-8")
+    ):
+        return jsonify({
+            "error": "Incorrect token"
+        }), 401
+
+    # Token correct, fetch articles
+    try:
+        search = request.args.get("search", "").strip()
+
+        query = supabase.table("articles").select(
+            "id, title, summary, created_at"
+        )
+
+        if search:
+            query = query.or_(
+                f"title.ilike.%{search}%,summary.ilike.%{search}%"
+            )
+
+        result = (
+            query
+            .order("id", desc=True)
+            .limit(50)
+            .execute()
+        )
+
+        articles = result.data or []
+
+        return jsonify({
+            "status": "success",
+            "count": len(articles),
+            "articles": articles
+        }), 200
+
+    except Exception as e:
+        print(f"SIN API error: {e}")
+
+        return jsonify({
+            "error": "Failed to retrieve articles"
+        }), 
 
 # -----------------------------
 # 🚀 App Launcher

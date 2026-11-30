@@ -1,10 +1,11 @@
+<!-- Reusable article options menu button -->
 {% macro card_menu(a) %}
 <button type="button" class="card-menu-btn" aria-label="Article options"
  data-url="{{ url_for('article.article', article_id=a.id) }}"
  data-title="{{ a.title }}"
  data-save="{{ url_for('saved_articles.manage_saved_article', article_id=a.id) }}"
  data-saved="{{ 'true' if a.id in (saved_ids|default([])) else 'false' }}"
- onclick="openCardMenu(this)"><i class="fa-solid fa-ellipsis-vertical"></i></button>
+ onclick="event.preventDefault(); event.stopPropagation(); openCardMenu(this)"><i class="fa-solid fa-ellipsis-vertical"></i></button>
 {% endmacro %}
 <!DOCTYPE html>
 <html lang="en">
@@ -65,13 +66,77 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='style/nav.css') }}" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
   <style>
-.card-menu-btn{width:36px;height:36px;border-radius:50%;border:1px solid #e2e8f0;background:white;color:#334155;cursor:pointer;flex-shrink:0}
-#card-menu-dialog{border:0;border-radius:16px;padding:20px;width:min(92vw,360px);box-shadow:0 12px 50px #0004}
-#card-menu-dialog::backdrop{background:#0007}
-#card-menu-dialog button{display:block;width:100%;text-align:left;padding:12px;border-radius:8px}
-#card-menu-dialog button:hover{background:#f1f5f9}
-</style>
-<link rel="preconnect" href="https://fonts.googleapis.com" />
+    .card-menu-btn {
+      position: absolute;
+      top: 0.65rem;
+      right: 0.65rem;
+      z-index: 10;
+      width: 34px;
+      height: 34px;
+      border-radius: 9999px;
+      border: 1px solid rgba(226, 232, 240, 0.9);
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      color: #0f172a;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);
+      cursor: pointer;
+      transition: transform 0.18s ease, background-color 0.18s ease, color 0.18s ease;
+    }
+    .card-menu-btn:hover {
+      background: #ffffff;
+      color: #dc2626;
+      transform: scale(1.06);
+    }
+    .card-menu-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Article Engagement (Views, Like, Dislike) */
+    .reaction-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.28rem 0.62rem;
+      border-radius: 9999px;
+      border: 1px solid #e2e8f0;
+      background-color: #f8fafc;
+      color: #475569;
+      font-size: 0.72rem;
+      font-weight: 600;
+      line-height: 1;
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .reaction-btn:hover {
+      background-color: #f1f5f9;
+      border-color: #cbd5e1;
+      color: #0f172a;
+    }
+    .reaction-btn:active {
+      transform: scale(0.94);
+    }
+    .reaction-btn.is-liked {
+      background-color: #ecfdf5;
+      border-color: #a7f3d0;
+      color: #047857;
+    }
+    .reaction-btn.is-disliked {
+      background-color: #fef2f2;
+      border-color: #fecaca;
+      color: #b91c1c;
+    }
+
+    #card-menu-dialog{border:0;border-radius:16px;padding:20px;width:min(92vw,360px);box-shadow:0 12px 50px #0004}
+    #card-menu-dialog::backdrop{background:#0007}
+    #card-menu-dialog button{display:block;width:100%;text-align:left;padding:12px;border-radius:8px}
+    #card-menu-dialog button:hover{background:#f1f5f9}
+  </style>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800&family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;0,6..72,700;0,6..72,800;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 </head>
@@ -218,26 +283,29 @@
         <!-- 1. Major Lead Story Anchor (7 cols) -->
         {% set lead = articles[0] %}
         <article class="lg:col-span-7 bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm hover:shadow-md transition-all flex flex-col group">
-          <a href="{{ url_for('article.article', article_id=lead.id) }}" class="block relative overflow-hidden bg-slate-900 aspect-video">
-            <img
-              src="{{ lead.image_url }}"
-              alt="{{ lead.title }}"
-              onerror="this.onerror=null; this.src='/static/images/news-placeholder.svg';"
-              class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-              loading="eager"
-            />
-            <div class="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent"></div>
-            <span class="absolute top-3 left-3 bg-red-600 text-white font-extrabold text-[11px] tracking-wider uppercase px-2.5 py-1 rounded shadow">
-              <i class="fa-solid fa-bolt mr-1"></i> Special Report
-            </span>
-            <div class="absolute bottom-3 left-4 right-4 text-white">
-              <span class="text-xs font-bold text-red-400 uppercase tracking-wider">Lead Anchor Analysis</span>
-            </div>
-          </a>
+          <div class="relative overflow-hidden bg-slate-900 aspect-video">
+            <a href="{{ url_for('article.article', article_id=lead.id) }}" class="block w-full h-full">
+              <img
+                src="{{ lead.image_url }}"
+                alt="{{ lead.title }}"
+                onerror="this.onerror=null; this.src='/static/images/news-placeholder.svg';"
+                class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                loading="eager"
+              />
+              <div class="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent"></div>
+              <span class="absolute top-3 left-3 bg-red-600 text-white font-extrabold text-[11px] tracking-wider uppercase px-2.5 py-1 rounded shadow">
+                <i class="fa-solid fa-bolt mr-1"></i> Special Report
+              </span>
+              <div class="absolute bottom-3 left-4 right-4 text-white">
+                <span class="text-xs font-bold text-red-400 uppercase tracking-wider">Lead Anchor Analysis</span>
+              </div>
+            </a>
+            {{ card_menu(lead) }}
+          </div>
 
-          <div class="p-6 flex-1 flex flex-col justify-between">
+          <div class="p-5 sm:p-6 flex-1 flex flex-col justify-between">
             <div>
-              <div class="flex items-center gap-3 text-xs text-slate-500 mb-2">
+              <div class="flex flex-wrap items-center gap-2 sm:gap-3 text-xs text-slate-500 mb-2">
                 <span class="font-bold text-red-600 uppercase tracking-wider">World Wire</span>
                 <span>•</span>
                 <span><i class="fa-regular fa-clock mr-1"></i>3 min read</span>
@@ -256,16 +324,24 @@
               </p>
             </div>
 
-            <div class="pt-4 border-t border-slate-100 flex items-center justify-between">
+            <div class="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
               <a href="{{ url_for('article.article', article_id=lead.id) }}" class="text-xs font-bold uppercase tracking-wider text-slate-900 hover:text-red-600 flex items-center gap-1.5 transition">
                 <span>Read Full Coverage</span>
                 <i class="fa-solid fa-arrow-right text-[10px]"></i>
               </a>
-              <div class="flex items-center gap-2 text-slate-400 text-xs">
-                <button type="button" onclick="navigator.clipboard.writeText('{{ url_for('article.article', article_id=lead.id, _external=True) }}')" class="hover:text-slate-700" title="Share story">
-                  <i class="fa-solid fa-share-nodes"></i>
+
+              <div data-url="{{ url_for('reactions.react_to_article', article_id=lead.id) }}" class="reaction-group flex items-center gap-2">
+                <span class="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 mr-1" title="Views">
+                  <i class="fa-regular fa-eye text-slate-400"></i> {{ lead.views|default(0, true) }}
+                </span>
+                <button type="button" class="reaction-btn" data-reaction="like" data-active="{{ 'true' if lead.user_reaction|default(none) == 'like' else 'false' }}" aria-label="Like article">
+                  <i class="fa-regular fa-thumbs-up"></i>
+                  <span class="reaction-count">{{ lead.likes|default(0, true) }}</span>
                 </button>
-                {{ card_menu(lead) }}
+                <button type="button" class="reaction-btn" data-reaction="dislike" data-active="{{ 'true' if lead.user_reaction|default(none) == 'dislike' else 'false' }}" aria-label="Dislike article">
+                  <i class="fa-regular fa-thumbs-down"></i>
+                  <span class="reaction-count">{{ lead.dislikes|default(0, true) }}</span>
+                </button>
               </div>
             </div>
           </div>
@@ -278,21 +354,28 @@
           {% if articles|length > 1 %}
             {% set second_art = articles[1] %}
             <article class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm hover:shadow-md transition-all flex flex-col sm:flex-row group">
-              <a href="{{ url_for('article.article', article_id=second_art.id) }}" class="sm:w-2/5 aspect-video sm:aspect-auto overflow-hidden bg-slate-900 relative shrink-0">
-                <img
-                  src="{{ second_art.image_url }}"
-                  alt="{{ second_art.title }}"
-                  onerror="this.onerror=null; this.src='/static/images/news-placeholder.svg';"
-                  class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                  loading="lazy"
-                />
-                <span class="absolute top-2 left-2 bg-slate-900/90 text-white font-bold text-[10px] px-2 py-0.5 rounded">
-                  Top Story
-                </span>
-              </a>
+              <div class="sm:w-2/5 aspect-video sm:aspect-auto overflow-hidden bg-slate-900 relative shrink-0">
+                <a href="{{ url_for('article.article', article_id=second_art.id) }}" class="block w-full h-full">
+                  <img
+                    src="{{ second_art.image_url }}"
+                    alt="{{ second_art.title }}"
+                    onerror="this.onerror=null; this.src='/static/images/news-placeholder.svg';"
+                    class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    loading="lazy"
+                  />
+                  <span class="absolute top-2.5 left-2.5 bg-slate-900/90 text-white font-bold text-[10px] px-2 py-0.5 rounded">
+                    Top Story
+                  </span>
+                </a>
+                {{ card_menu(second_art) }}
+              </div>
+
               <div class="p-4 flex-1 flex flex-col justify-between">
                 <div>
-                  <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Fast Wire</span>
+                  <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    <span>Fast Wire</span>
+                    <span class="font-medium normal-case text-slate-400">2 min read</span>
+                  </div>
                   <h4 class="font-editorial text-lg font-bold text-slate-900 leading-snug my-1 group-hover:text-red-600 transition line-clamp-2">
                     <a href="{{ url_for('article.article', article_id=second_art.id) }}">
                       {{ second_art.title }}
@@ -302,10 +385,23 @@
                     {{ second_art.summary }}
                   </p>
                 </div>
-                <div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-{{ card_menu(second_art) }}
-                  <span>2 min read</span>
-                  <a href="{{ url_for('article.article', article_id=second_art.id) }}" class="font-bold text-slate-900 hover:text-red-600">
+
+                <div class="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                  <div data-url="{{ url_for('reactions.react_to_article', article_id=second_art.id) }}" class="reaction-group flex items-center gap-1.5">
+                    <span class="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 mr-0.5" title="Views">
+                      <i class="fa-regular fa-eye text-slate-400"></i> {{ second_art.views|default(0, true) }}
+                    </span>
+                    <button type="button" class="reaction-btn !px-2 !py-1 !text-[11px]" data-reaction="like" data-active="{{ 'true' if second_art.user_reaction|default(none) == 'like' else 'false' }}" aria-label="Like article">
+                      <i class="fa-regular fa-thumbs-up"></i>
+                      <span class="reaction-count">{{ second_art.likes|default(0, true) }}</span>
+                    </button>
+                    <button type="button" class="reaction-btn !px-2 !py-1 !text-[11px]" data-reaction="dislike" data-active="{{ 'true' if second_art.user_reaction|default(none) == 'dislike' else 'false' }}" aria-label="Dislike article">
+                      <i class="fa-regular fa-thumbs-down"></i>
+                      <span class="reaction-count">{{ second_art.dislikes|default(0, true) }}</span>
+                    </button>
+                  </div>
+
+                  <a href="{{ url_for('article.article', article_id=second_art.id) }}" class="font-bold text-slate-900 hover:text-red-600 shrink-0">
                     Read →
                   </a>
                 </div>
@@ -362,18 +458,21 @@
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {% for article in articles[1:13] %}
         <article class="news-standard-card group">
-          <a href="{{ url_for('article.article', article_id=article.id) }}" class="card-thumb block">
-            <img
-              src="{{ article.image_url }}"
-              alt="{{ article.title }}"
-              onerror="this.onerror=null; this.src='/static/images/news-placeholder.svg';"
-              class="w-full h-full object-cover"
-              loading="lazy"
-            />
-            <span class="news-badge-tag">
-              {{ current_tag if current_tag != 'All' else 'Newsdesk' }}
-            </span>
-          </a>
+          <div class="card-thumb relative">
+            <a href="{{ url_for('article.article', article_id=article.id) }}" class="block w-full h-full">
+              <img
+                src="{{ article.image_url }}"
+                alt="{{ article.title }}"
+                onerror="this.onerror=null; this.src='/static/images/news-placeholder.svg';"
+                class="w-full h-full object-cover"
+                loading="lazy"
+              />
+              <span class="news-badge-tag">
+                {{ current_tag if current_tag != 'All' else 'Newsdesk' }}
+              </span>
+            </a>
+            {{ card_menu(article) }}
+          </div>
 
           <div class="p-5 flex-1 flex flex-col justify-between">
             <div>
@@ -394,12 +493,25 @@
               </p>
             </div>
 
-            <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold">
-              <a href="{{ url_for('article.article', article_id=article.id) }}" class="text-slate-900 hover:text-red-600 transition flex items-center gap-1">
+            <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs font-semibold">
+              <a href="{{ url_for('article.article', article_id=article.id) }}" class="text-slate-900 hover:text-red-600 transition flex items-center gap-1 shrink-0">
                 <span>Full Story</span>
                 <i class="fa-solid fa-chevron-right text-[10px]"></i>
               </a>
-              {{ card_menu(article) }}
+
+              <div data-url="{{ url_for('reactions.react_to_article', article_id=article.id) }}" class="reaction-group flex items-center gap-1.5">
+                <span class="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 mr-0.5" title="Views">
+                  <i class="fa-regular fa-eye text-slate-400"></i> {{ article.views|default(0, true) }}
+                </span>
+                <button type="button" class="reaction-btn" data-reaction="like" data-active="{{ 'true' if article.user_reaction|default(none) == 'like' else 'false' }}" aria-label="Like article">
+                  <i class="fa-regular fa-thumbs-up"></i>
+                  <span class="reaction-count">{{ article.likes|default(0, true) }}</span>
+                </button>
+                <button type="button" class="reaction-btn" data-reaction="dislike" data-active="{{ 'true' if article.user_reaction|default(none) == 'dislike' else 'false' }}" aria-label="Dislike article">
+                  <i class="fa-regular fa-thumbs-down"></i>
+                  <span class="reaction-count">{{ article.dislikes|default(0, true) }}</span>
+                </button>
+              </div>
             </div>
           </div>
         </article>
@@ -448,22 +560,75 @@
 
   <!-- Core Javascript -->
   <script src="{{ url_for('static', filename='nav.js') }}"></script>
-  <script>
-    // Back to top floating button behavior
-    const bttBtn = document.getElementById('backToTopBtn');
-    if (bttBtn) {
-      window.addEventListener('scroll', () => {
-        if (window.scrollY > 350) {
-          bttBtn.classList.add('visible');
-        } else {
-          bttBtn.classList.remove('visible');
+<script>
+document.addEventListener("click", async (event) => {
+    const btn = event.target.closest(".reaction-btn");
+    if (!btn) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    {% if not session.get('user') %}
+        alert("Please log in to like or dislike articles.");
+        return;
+    {% else %}
+        const group = btn.closest(".reaction-group");
+        if (!group || btn.disabled) return;
+
+        const url = group.dataset.url;
+
+        if (!url) {
+            alert("Reaction endpoint is missing.");
+            return;
         }
-      });
-      bttBtn.addEventListener('click', () => {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      });
-    }
-  </script>
+
+        const buttons = group.querySelectorAll(".reaction-btn");
+        buttons.forEach(b => b.disabled = true);
+
+        try {
+            const response = await fetch(url, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Accept": "application/json"
+                },
+                credentials: "same-origin",
+                body: JSON.stringify({
+                    reaction: btn.dataset.reaction
+                })
+            });
+
+            if (response.status === 401) {
+                alert("Please log in to like or dislike articles.");
+                return;
+            }
+
+            if (!response.ok) {
+                throw new Error("Reaction request failed");
+            }
+
+            const data = await response.json();
+
+            group.querySelectorAll(".reaction-btn").forEach(b => {
+                const type = b.dataset.reaction;
+                const active = data.user_reaction === type;
+
+                b.dataset.active = String(active);
+                b.classList.toggle("is-liked", active && type === "like");
+                b.classList.toggle("is-disliked", active && type === "dislike");
+
+                b.querySelector(".reaction-count").textContent =
+                    type === "like" ? data.likes : data.dislikes;
+            });
+        } catch (error) {
+            console.error("Reaction error:", error);
+            alert("Could not update your reaction. Please try again.");
+        } finally {
+            buttons.forEach(b => b.disabled = false);
+        }
+    {% endif %}
+}, true);
+</script>
   {% include "loader.html" %}
 <dialog id="card-menu-dialog">
 <h3 class="font-bold text-slate-900 mb-3">Article options</h3>
