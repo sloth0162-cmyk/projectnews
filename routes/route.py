@@ -34,7 +34,7 @@ def article(article_id):
     # Fetch article reactions
     likes = 0
     dislikes = 0
-    user_Reaction = None
+    user_reaction = None
 
     try:
         reactions_result=(
