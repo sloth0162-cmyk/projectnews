@@ -367,25 +367,30 @@
           </span>
         </div>
 
-        <div class="flex items-center gap-2 self-start sm:self-auto">
-          <button
-            type="button"
-            disabled
-            title="Coming soon"
-            class="px-3 py-2 rounded-lg bg-slate-100 text-slate-600 text-xs"
-          >
-            <i class="fa-regular fa-thumbs-up mr-1"></i> 0
-          </button>
+        <div id="article-reactions"
+     class="flex items-center gap-2 self-start sm:self-auto"
+     data-url="{{ url_for('reactions.react_to_article', article_id=article.id) }}"
+     data-logged-in="{{ 'true' if session.get('user') else 'false' }}">
 
-          <button
-            type="button"
-            disabled
-            title="Coming soon"
-            class="px-3 py-2 rounded-lg bg-slate-100 text-slate-600 text-xs"
-          >
-            <i class="fa-regular fa-thumbs-down mr-1"></i> 0
-          </button>
-        </div>
+  <button type="button"
+          data-reaction="like"
+          aria-pressed="{{ 'true' if user_reaction == 'like' else 'false' }}"
+          class="reaction-btn px-3 py-2 rounded-lg text-xs font-semibold transition
+          {% if user_reaction == 'like' %}bg-blue-100 text-blue-700{% else %}bg-slate-100 text-slate-600{% endif %}">
+    <i class="fa-thumbs-up mr-1 {% if user_reaction == 'like' %}fa-solid{% else %}fa-regular{% endif %}"></i>
+    <span class="reaction-count">{{ likes }}</span>
+  </button>
+
+  <button type="button"
+          data-reaction="dislike"
+          aria-pressed="{{ 'true' if user_reaction == 'dislike' else 'false' }}"
+          class="reaction-btn px-3 py-2 rounded-lg text-xs font-semibold transition
+          {% if user_reaction == 'dislike' %}bg-red-100 text-red-700{% else %}bg-slate-100 text-slate-600{% endif %}">
+    <i class="fa-thumbs-down mr-1 {% if user_reaction == 'dislike' %}fa-solid{% else %}fa-regular{% endif %}"></i>
+    <span class="reaction-count">{{ dislikes }}</span>
+  </button>
+
+</div>
       </div>
 
       <!-- Daily Briefing Newsletter Signup Box -->
