@@ -600,6 +600,85 @@
       }
     });
   </script>
+  <script>
+  const reactions = document.getElementById("article-reactions");
+
+  if (reactions) {
+    const buttons = reactions.querySelectorAll(".reaction-btn");
+
+    buttons.forEach(button => {
+      button.addEventListener("click", async () => {
+        if (reactions.dataset.loggedIn !== "true") {
+          alert("Please sign in to react to articles.");
+
+          const next = encodeURIComponent(
+            window.location.pathname + window.location.search
+          );
+
+          window.location.href = `/auth/login?next=${next}`;
+          return;
+        }
+
+        buttons.forEach(btn => btn.disabled = true);
+
+        try {
+          const response = await fetch(reactions.dataset.url, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              reaction: button.dataset.reaction
+            })
+          });
+
+          if (!response.ok) {
+            throw new Error("Unable to update reaction.");
+          }
+
+          const result = await response.json();
+
+          buttons.forEach(btn => {
+            const type = btn.dataset.reaction;
+            const active = result.user_reaction === type;
+
+            const count = type === "like"
+              ? result.likes
+              : result.dislikes;
+
+            if (count !== undefined) {
+              btn.querySelector(".reaction-count").textContent = count;
+            }
+
+            btn.setAttribute("aria-pressed", String(active));
+
+            btn.classList.toggle("bg-slate-100", !active);
+            btn.classList.toggle("text-slate-600", !active);
+
+            btn.classList.toggle(
+              type === "like" ? "bg-blue-100" : "bg-red-100",
+              active
+            );
+
+            btn.classList.toggle(
+              type === "like" ? "text-blue-700" : "text-red-700",
+              active
+            );
+
+            const icon = btn.querySelector("i");
+            icon.classList.toggle("fa-solid", active);
+            icon.classList.toggle("fa-regular", !active);
+          });
+
+        } catch (error) {
+          alert(error.message);
+        } finally {
+          buttons.forEach(btn => btn.disabled = false);
+        }
+      });
+    });
+  }
+</script>
   {% include "loader.html" %}
 </body>
 
