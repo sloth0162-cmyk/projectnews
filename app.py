@@ -147,12 +147,14 @@ def sitemap():
     return Response("\n".join(xml), mimetype="application/xml")
 
 
+
 # -----------------------------
 # 📰 Dashboard (Main Page)
 # -----------------------------
 @app.route('/')
 def dashboard_page():
     """Main dashboard displaying summarized news"""
+
     tag = request.args.get("tag")
     search = request.args.get("search", "").strip()
 
@@ -166,11 +168,13 @@ def dashboard_page():
     # Search filter
     if search:
         try:
-            query = query.or_(f"title.ilike.%{search}%,summary.ilike.%{search}%")
+            query = query.or_(
+                f"title.ilike.%{search}%,summary.ilike.%{search}%"
+            )
         except Exception as e:
             print(f"⚠️ Search filter error: {e}")
 
-    # Execute query
+    # Execute articles query
     try:
         result = query.execute()
         articles = result.data or []
@@ -178,7 +182,7 @@ def dashboard_page():
         print(f"⚠️ Error fetching articles: {e}")
         articles = []
 
-    # Fetch finance preview (for dashboard sidebar/section)
+    # Fetch finance preview
     try:
         finance_result = (
             supabase.table("finance_articles")
@@ -192,12 +196,66 @@ def dashboard_page():
         print(f"⚠️ Error fetching finance_articles: {e}")
         finance_articles = []
 
-    #fetch reliance stock data
+    # Fetch reactions for all dashboard articles
+    article_ids = [article["id"] for article in articles]
+
+    if article_ids:
+        try:
+            reactions_result = (
+                supabase.table("article_reactions")
+                .select("*")
+                .in_("article_id", article_ids)
+                .execute()
+            )
+
+            reactions = reactions_result.data or []
+            user = session.get("user")
+
+            # Prepare reaction data
+            reaction_data = {}
+
+            for article_id in article_ids:
+                article_reactions = [
+                    r for r in reactions
+                    if r["article_id"] == article_id
+                ]
+
+                reaction_data[article_id] = {
+                    "likes": sum(
+                        r["reaction"] == "like"
+                        for r in article_reactions
+                    ),
+                    "dislikes": sum(
+                        r["reaction"] == "dislike"
+                        for r in article_reactions
+                    ),
+                    "user_reaction": next(
+                        (
+                            r["reaction"]
+                            for r in article_reactions
+                            if user and str(r["user_id"]) == str(user["id"])
+                        ),
+                        None
+                    )
+                }
+
+            # Attach reaction data to each article
+            for article in articles:
+                data = reaction_data[article["id"]]
+                article["likes"] = data["likes"]
+                article["dislikes"] = data["dislikes"]
+                article["user_reaction"] = data["user_reaction"]
+
+        except Exception as e:
+            print(f"⚠️ Error fetching dashboard reactions: {e}")
+
+    # Fetch Reliance stock data
     try:
-        reliance_data =get_reliance_data()
+        reliance_data = get_reliance_data()
     except Exception as e:
-        print(f" Error reliance data: {e}")
-        reliance_Data=None
+        print(f"⚠️ Error fetching Reliance data: {e}")
+        reliance_data = None
+
     return render_template(
         "dashboard.html",
         articles=articles,
