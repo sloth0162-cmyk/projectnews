@@ -330,19 +330,38 @@
                 <i class="fa-solid fa-arrow-right text-[10px]"></i>
               </a>
 
-              <div data-url="{{ url_for('reactions.react_to_article', article_id=lead.id) }}" class="reaction-group flex items-center gap-2">
-                <span class="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 mr-1" title="Views">
-                  <i class="fa-regular fa-eye text-slate-400"></i> {{ lead.views|default(0, true) }}
-                </span>
-                <button type="button" class="reaction-btn" data-reaction="like" data-active="{{ 'true' if lead.user_reaction|default(none) == 'like' else 'false' }}" aria-label="Like article">
-                  <i class="fa-regular fa-thumbs-up"></i>
-                  <span class="reaction-count">{{ lead.likes|default(0, true) }}</span>
-                </button>
-                <button type="button" class="reaction-btn" data-reaction="dislike" data-active="{{ 'true' if lead.user_reaction|default(none) == 'dislike' else 'false' }}" aria-label="Dislike article">
-                  <i class="fa-regular fa-thumbs-down"></i>
-                  <span class="reaction-count">{{ lead.dislikes|default(0, true) }}</span>
-                </button>
-              </div>
+             
+<div
+    data-url="{{ url_for('reactions.react_to_article', article_id=lead.id) }}"
+    data-logged-in="{{ 'true' if session.get('user') else 'false' }}"
+    class="reaction-group flex items-center gap-2"
+>
+    <span class="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 mr-1" title="Views">
+        <i class="fa-regular fa-eye text-slate-400"></i>
+        {{ lead.views|default(0, true) }}
+    </span>
+
+    <button
+        type="button"
+        class="reaction-btn"
+        data-reaction="like"
+        aria-pressed="{{ 'true' if lead.user_reaction == 'like' else 'false' }}"
+    >
+        <i class="{{ 'fa-solid' if lead.user_reaction == 'like' else 'fa-regular' }} fa-thumbs-up"></i>
+        <span class="reaction-count">{{ lead.likes|default(0, true) }}</span>
+    </button>
+
+    <button
+        type="button"
+        class="reaction-btn"
+        data-reaction="dislike"
+        aria-pressed="{{ 'true' if lead.user_reaction == 'dislike' else 'false' }}"
+    >
+        <i class="{{ 'fa-solid' if lead.user_reaction == 'dislike' else 'fa-regular' }} fa-thumbs-down"></i>
+        <span class="reaction-count">{{ lead.dislikes|default(0, true) }}</span>
+    </button>
+</div>
+
             </div>
           </div>
         </article>
