@@ -197,7 +197,16 @@ def dashboard_page():
         finance_articles = []
 
     # Fetch reactions for all dashboard articles
+ 
+    # Fetch reactions for all dashboard articles
     article_ids = [article["id"] for article in articles]
+    user = session.get("user")
+
+    # Set default reaction values for every article
+    for article in articles:
+        article["likes"] = 0
+        article["dislikes"] = 0
+        article["user_reaction"] = None
 
     if article_ids:
         try:
@@ -209,42 +218,36 @@ def dashboard_page():
             )
 
             reactions = reactions_result.data or []
-            user = session.get("user")
 
-            # Prepare reaction data
+            # Group reactions by article ID
             reaction_data = {}
 
-            for article_id in article_ids:
-                article_reactions = [
-                    r for r in reactions
-                    if r["article_id"] == article_id
-                ]
+            for reaction in reactions:
+                article_id = str(reaction["article_id"])
 
-                reaction_data[article_id] = {
-                    "likes": sum(
-                        r["reaction"] == "like"
-                        for r in article_reactions
-                    ),
-                    "dislikes": sum(
-                        r["reaction"] == "dislike"
-                        for r in article_reactions
-                    ),
-                    "user_reaction": next(
-                        (
-                            r["reaction"]
-                            for r in article_reactions
-                            if user and str(r["user_id"]) == str(user["id"])
-                        ),
-                        None
-                    )
-                }
+                if article_id not in reaction_data:
+                    reaction_data[article_id] = {
+                        "likes": 0,
+                        "dislikes": 0,
+                        "user_reaction": None
+                    }
+
+                if reaction["reaction"] == "like":
+                    reaction_data[article_id]["likes"] += 1
+
+                elif reaction["reaction"] == "dislike":
+                    reaction_data[article_id]["dislikes"] += 1
+
+                if user and str(reaction["user_id"]) == str(user["id"]):
+                    reaction_data[article_id]["user_reaction"] = reaction["reaction"]
 
             # Attach reaction data to each article
             for article in articles:
-                data = reaction_data[article["id"]]
-                article["likes"] = data["likes"]
-                article["dislikes"] = data["dislikes"]
-                article["user_reaction"] = data["user_reaction"]
+                data = reaction_data.get(str(article["id"]), {})
+
+                article["likes"] = data.get("likes", 0)
+                article["dislikes"] = data.get("dislikes", 0)
+                article["user_reaction"] = data.get("user_reaction")
 
         except Exception as e:
             print(f"⚠️ Error fetching dashboard reactions: {e}")
