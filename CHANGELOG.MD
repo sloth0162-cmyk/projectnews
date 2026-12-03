@@ -1,6 +1,29 @@
 # Changelog
 
+## Version 3.5
+**Date:** 3-12-2026
 
+### Added
+1. Extended likes and dislikes functionality to additional sections on the second page.
+
+### Fixed
+1. Fixed the likes and dislikes bug affecting reaction counts on the homepage.
+
+### Improved
+1. Updated the Top News section UI with a redesigned layout.
+
+### Removed
+1. Removed the global loader from the search bar to prevent unnecessary loading delays.
+## Version 3.4
+**Date:** 1-12-2026
+
+### Added
+1.Added views
+2.Added reactions which include likes and dislike
+
+### improved
+1.Improved the top section by fetcing it by
+(views/2)+likes-(dislikes/2)
 ## Version 3.3
 **Date:** 28-11-2026
 

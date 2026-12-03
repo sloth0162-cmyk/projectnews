@@ -154,6 +154,111 @@
       });
     }
   </script>
+
+<script>
+document.addEventListener("click", async (event) => {
+    const button = event.target.closest(".reaction-btn");
+    if (!button) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    const group = button.closest(".reaction-group");
+    if (!group || button.disabled) return;
+
+    if (group.dataset.loggedIn !== "true") {
+        alert("Please sign in to react to articles.");
+        const next = encodeURIComponent(
+            window.location.pathname + window.location.search
+        );
+        window.location.href = `/auth/login?next=${next}`;
+        return;
+    }
+
+    const url = group.dataset.url;
+    if (!url) return;
+
+    const matchingGroups = document.querySelectorAll(
+        `.reaction-group[data-url="${CSS.escape(url)}"]`
+    );
+
+    const allButtons = Array.from(matchingGroups).flatMap(
+        g => Array.from(g.querySelectorAll(".reaction-btn"))
+    );
+
+    allButtons.forEach(btn => btn.disabled = true);
+
+    try {
+        const response = await fetch(url, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            },
+            credentials: "same-origin",
+            body: JSON.stringify({
+                reaction: button.dataset.reaction
+            })
+        });
+
+        if (response.status === 401) {
+            alert("Please sign in to react to articles.");
+            const next = encodeURIComponent(
+                window.location.pathname + window.location.search
+            );
+            window.location.href = `/auth/login?next=${next}`;
+            return;
+        }
+
+        if (!response.ok) {
+            throw new Error("Unable to update reaction.");
+        }
+
+        const result = await response.json();
+
+        allButtons.forEach(btn => {
+            const type = btn.dataset.reaction;
+            const active = result.user_reaction === type;
+            const count = type === "like"
+                ? result.likes
+                : result.dislikes;
+
+            if (count !== undefined) {
+                btn.querySelector(".reaction-count").textContent = count;
+            }
+
+            btn.setAttribute("aria-pressed", String(active));
+
+            btn.classList.toggle("bg-slate-100", !active);
+            btn.classList.toggle("text-slate-600", !active);
+
+            btn.classList.toggle(
+                type === "like" ? "bg-blue-100" : "bg-red-100",
+                active
+            );
+
+            btn.classList.toggle(
+                type === "like" ? "text-blue-700" : "text-red-700",
+                active
+            );
+
+            const icon = btn.querySelector("i");
+
+            if (icon) {
+                icon.classList.toggle("fa-solid", active);
+                icon.classList.toggle("fa-regular", !active);
+            }
+        });
+
+    } catch (error) {
+        console.error("Reaction error:", error);
+        alert(error.message || "Could not update your reaction.");
+    } finally {
+        allButtons.forEach(btn => btn.disabled = false);
+    }
+}, true);
+</script>
+
 </body>
 
 </html>

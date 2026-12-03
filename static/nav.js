@@ -8,12 +8,12 @@
 
 document.addEventListener("DOMContentLoaded", async () => {
   const header = document.querySelector("header");
-  if (!header) return;
+  if (!header) return; //Navbar wont show if their is no header in the html
 
   // Default guest state
   let user = {
     loggedIn: false,
-    name: "Subscriber",
+    name: "Reader Profile",
     avatar: "https://cdn-icons-png.flaticon.com/512/847/847969.png"
   };
 
@@ -36,7 +36,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (data.logged_in && data.user) {
       user = {
         loggedIn: true,
-        name: data.user.name || "Subscriber",
+        name: data.user.name || "Reader Profile",
         avatar: data.user.avatar ||
           "https://cdn-icons-png.flaticon.com/512/847/847969.png"
       };

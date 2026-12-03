@@ -1,6 +1,7 @@
 <div class="news-desk-header">
   <h2 class="news-desk-title">
-    <i class="fa-solid fa-chart-line text-blue-600"></i> Global Stock Markets & Equities Desk
+    <i class="fa-solid fa-chart-line text-blue-600"></i>
+    Global Stock Markets & Equities Desk
   </h2>
   <div class="flex items-center gap-2">
     <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">
@@ -13,8 +14,11 @@
   {% if articles and articles|length > 0 %}
     {% for article in articles %}
     <article class="w-[300px] bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm hover:shadow-md transition-all flex flex-col justify-between group">
+
       <div>
-        <a href="{{ url_for('article.article', article_id=article.id) }}" class="h-44 block overflow-hidden bg-slate-900 relative">
+        <a href="{{ url_for('article.article', article_id=article.id) }}"
+           class="h-44 block overflow-hidden bg-slate-900 relative">
+
           <img
             src="{{ article.image_url }}"
             alt="{{ article.title }}"
@@ -22,6 +26,7 @@
             class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
             loading="lazy"
           />
+
           <span class="absolute top-2.5 left-2.5 bg-slate-900/90 text-white font-extrabold text-[10px] tracking-wider uppercase px-2 py-0.5 rounded">
             Equities Wire
           </span>
@@ -48,16 +53,64 @@
 
       <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-xs font-semibold">
         <span class="text-slate-400 text-[11px]">SNN Equities</span>
-        <a href="{{ url_for('article.article', article_id=article.id) }}" class="text-slate-900 hover:text-red-600 flex items-center gap-1 transition">
+
+        <a href="{{ url_for('article.article', article_id=article.id) }}"
+           class="text-slate-900 hover:text-red-600 flex items-center gap-1 transition">
           <span>Read Dispatch</span>
           <i class="fa-solid fa-arrow-right text-[10px]"></i>
         </a>
       </div>
+
+      <!-- Like / Dislike Controls -->
+      <div class="px-4 py-3 border-t border-slate-100 flex items-center justify-between">
+
+        <span class="text-xs text-slate-500 font-semibold">
+          Reader Reactions
+        </span>
+
+        <div
+          data-url="{{ url_for('reactions.react_to_article', article_id=article.id) }}"
+          data-logged-in="{{ 'true' if session.get('user') else 'false' }}"
+          class="reaction-group flex items-center gap-2"
+        >
+
+          <!-- Like -->
+          <button
+            type="button"
+            data-reaction="like"
+            aria-pressed="{{ 'true' if article.user_reaction == 'like' else 'false' }}"
+            aria-label="Like article"
+            class="reaction-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition
+            {% if article.user_reaction == 'like' %}bg-blue-100 text-blue-700{% else %}bg-slate-100 text-slate-600{% endif %}"
+          >
+            <i class="fa-thumbs-up mr-1 {% if article.user_reaction == 'like' %}fa-solid{% else %}fa-regular{% endif %}"></i>
+            <span class="reaction-count">{{ article.likes|default(0, true) }}</span>
+          </button>
+
+          <!-- Dislike -->
+          <button
+            type="button"
+            data-reaction="dislike"
+            aria-pressed="{{ 'true' if article.user_reaction == 'dislike' else 'false' }}"
+            aria-label="Dislike article"
+            class="reaction-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition
+            {% if article.user_reaction == 'dislike' %}bg-red-100 text-red-700{% else %}bg-slate-100 text-slate-600{% endif %}"
+          >
+            <i class="fa-thumbs-down mr-1 {% if article.user_reaction == 'dislike' %}fa-solid{% else %}fa-regular{% endif %}"></i>
+            <span class="reaction-count">{{ article.dislikes|default(0, true) }}</span>
+          </button>
+
+        </div>
+      </div>
+
     </article>
     {% endfor %}
+
   {% else %}
     <div class="bg-white border border-slate-200 rounded-xl p-8 text-center w-full">
-      <p class="text-slate-500 text-sm">No equity market dispatches currently filed. Check back shortly.</p>
+      <p class="text-slate-500 text-sm">
+        No equity market dispatches currently filed. Check back shortly.
+      </p>
     </div>
   {% endif %}
 </div>

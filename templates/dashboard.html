@@ -94,41 +94,16 @@
     .card-menu-btn:active {
       transform: scale(0.95);
     }
-
-    /* Article Engagement (Views, Like, Dislike) */
-    .reaction-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.35rem;
-      padding: 0.28rem 0.62rem;
-      border-radius: 9999px;
-      border: 1px solid #e2e8f0;
-      background-color: #f8fafc;
-      color: #475569;
-      font-size: 0.72rem;
-      font-weight: 600;
-      line-height: 1;
-      cursor: pointer;
-      user-select: none;
-      transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+    .wire-item .card-menu-btn {
+      position: static;
+      width: 28px;
+      height: 28px;
+      flex-shrink: 0;
+      box-shadow: none;
+      background: #f8fafc;
     }
-    .reaction-btn:hover {
-      background-color: #f1f5f9;
-      border-color: #cbd5e1;
-      color: #0f172a;
-    }
-    .reaction-btn:active {
-      transform: scale(0.94);
-    }
-    .reaction-btn.is-liked {
-      background-color: #ecfdf5;
-      border-color: #a7f3d0;
-      color: #047857;
-    }
-    .reaction-btn.is-disliked {
-      background-color: #fef2f2;
-      border-color: #fecaca;
-      color: #b91c1c;
+    .wire-item .card-menu-btn:hover {
+      background: #f1f5f9;
     }
 
     #card-menu-dialog{border:0;border-radius:16px;padding:20px;width:min(92vw,360px);box-shadow:0 12px 50px #0004}
@@ -146,97 +121,71 @@
   <!-- Master News Channel Header -->
   <header></header>
 
-
-<!-- Breaking News Ticker Bar -->
-
-<!-- Desktop / Tablet: Dynamic Breaking News Marquee -->
-<div class="breaking-ticker-wrap hidden md:flex overflow-hidden whitespace-nowrap">
+  <!-- Desktop / Tablet: Dynamic Breaking News Marquee -->
+  <div class="breaking-ticker-wrap hidden md:flex overflow-hidden whitespace-nowrap">
     <div class="breaking-label">
-        <span class="breaking-pulse" aria-hidden="true"></span>
-        <span>Breaking</span>
+      <span class="breaking-pulse" aria-hidden="true"></span>
+      <span>Breaking</span>
     </div>
 
     <div class="breaking-content">
-        <div class="breaking-marquee">
-            {% if articles and articles|length > 0 %}
-                {% for item in articles[:6] %}
-                <a href="{{ url_for('article.article', article_id=item.id) }}" class="breaking-item">
-                    <span class="breaking-dot">●</span>
-                    <span>{{ item.title }}</span>
-                </a>
-                {% endfor %}
-            {% else %}
-                <span class="breaking-item">
-                    <span class="breaking-dot">●</span>
-                    <span>Markets open steady as central banks signal measured policy stance.</span>
-                </span>
-                <span class="breaking-item">
-                    <span class="breaking-dot">●</span>
-                    <span>Tech earnings surge on institutional AI infrastructure investments.</span>
-                </span>
-                <span class="breaking-item">
-                    <span class="breaking-dot">●</span>
-                    <span>Sloth News 24/7 Intelligence Desk monitors global trade developments.</span>
-                </span>
-            {% endif %}
-        </div>
+      <div class="breaking-marquee">
+        {% if articles and articles|length > 0 %}
+          {% for item in articles[:6] %}
+          <a href="{{ url_for('article.article', article_id=item.id) }}" class="breaking-item">
+            <span class="breaking-dot">●</span>
+            <span>{{ item.title }}</span>
+          </a>
+          {% endfor %}
+        {% else %}
+          <span class="breaking-item">
+            <span class="breaking-dot">●</span>
+            <span>Markets open steady as central banks signal measured policy stance.</span>
+          </span>
+          <span class="breaking-item">
+            <span class="breaking-dot">●</span>
+            <span>Tech earnings surge on institutional AI infrastructure investments.</span>
+          </span>
+          <span class="breaking-item">
+            <span class="breaking-dot">●</span>
+            <span>Sloth News 24/7 Intelligence Desk monitors global trade developments.</span>
+          </span>
+        {% endif %}
+      </div>
     </div>
-</div>
+  </div>
 
-<!-- Mobile: Static Newsroom Slogan -->
-<div class="md:hidden bg-slate-900 border-t border-red-600/40 px-3 py-3 text-center">
+  <!-- Mobile: Static Newsroom Slogan -->
+  <div class="md:hidden bg-slate-900 border-t border-red-600/40 px-3 py-3 text-center">
     <p class="text-[10px] sm:text-xs font-bold uppercase tracking-[0.16em] text-slate-300">
-        <span class="text-red-500">●</span>
-        Independent Journalism. Global Intelligence.
+      <span class="text-red-500">●</span>
+      Independent Journalism. Global Intelligence.
     </p>
-</div>
+  </div>
 
-
-<!-- Financial Market Strip -->
-<div class="market-strip">
-
+  <!-- Financial Market Strip -->
+  <div class="market-strip">
     <div class="font-bold text-xs uppercase tracking-wider text-slate-400 shrink-0 flex items-center gap-1.5 pl-2">
-        <i class="fa-solid fa-chart-line text-red-600"></i>
-        Markets:
+      <i class="fa-solid fa-chart-line text-red-600"></i>
+      Markets:
     </div>
 
     {% if reliance_data %}
-
     <div class="market-item">
-
-        <span class="market-sym">
-            RELIANCE
-        </span>
-
-        <span class="market-val">
-            ₹{{ reliance_data.current_price.get('NSE', 'N/A') }}
-        </span>
-
-        <span class="market-change {% if reliance_data.percent_change|string|float >= 0 %}up{% else %}down{% endif %}">
-
-            {% if reliance_data.percent_change|string|float >= 0 %}
-                ▲
-            {% else %}
-                ▼
-            {% endif %}
-
-            {{ reliance_data.percent_change }}%
-
-        </span>
-
+      <span class="market-sym">RELIANCE</span>
+      <span class="market-val">₹{{ reliance_data.current_price.get('NSE', 'N/A') }}</span>
+      <span class="market-change {% if reliance_data.percent_change|string|float >= 0 %}up{% else %}down{% endif %}">
+        {% if reliance_data.percent_change|string|float >= 0 %}▲{% else %}▼{% endif %}
+        {{ reliance_data.percent_change }}%
+      </span>
     </div>
-
     {% else %}
-
     <div class="market-item">
-        <span class="market-sym">RELIANCE</span>
-        <span class="market-val">Unavailable</span>
+      <span class="market-sym">RELIANCE</span>
+      <span class="market-val">Unavailable</span>
     </div>
-
     {% endif %}
-
-</div>
-
+  </div>
 
   <!-- Search & Trending Keywords Strip -->
   {% include 'searchbar.html' %}
@@ -266,218 +215,238 @@
       </div>
     </div>
 
-    <!-- 📰 Hero Broadcast Section: Lead Story + Top Newsroom Grid -->
-    {% if articles and articles|length > 0 %}
-    <section class="mb-12 animate-fade-in" id="top-headlines">
+    {% set featured_articles = top_articles if (top_articles is defined and top_articles) else articles %}
+    {% if (featured_articles and featured_articles|length > 0) or (articles and articles|length > 0) %}
+
+    <!-- 🔥 Top News: 2 Featured Cards at Top + 5 Wire Articles Below (Total 7) -->
+    {% if featured_articles and featured_articles|length > 0 %}
+    {% set lead = featured_articles[0] %}
+    <section id="top-headlines" class="mb-14">
       <div class="news-desk-header">
         <h2 class="news-desk-title">
-          <i class="fa-solid fa-newspaper"></i> Top Newsroom Dispatch
+          <i class="fa-solid fa-newspaper text-red-600"></i> Top News
         </h2>
         <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">
           Lead Coverage
         </span>
       </div>
 
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-
-        <!-- 1. Major Lead Story Anchor (7 cols) -->
-        {% set lead = articles[0] %}
-        <article class="lg:col-span-7 bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm hover:shadow-md transition-all flex flex-col group">
-          <div class="relative overflow-hidden bg-slate-900 aspect-video">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        <!-- 1. Primary Hero Story (Left) -->
+        <article class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 shadow-sm hover:shadow-md transition-all overflow-hidden flex flex-col group">
+          <div class="relative aspect-[16/10] sm:aspect-[16/9] lg:h-[370px] w-full overflow-hidden bg-slate-900">
             <a href="{{ url_for('article.article', article_id=lead.id) }}" class="block w-full h-full">
               <img
                 src="{{ lead.image_url }}"
                 alt="{{ lead.title }}"
                 onerror="this.onerror=null; this.src='/static/images/news-placeholder.svg';"
-                class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                loading="eager"
+                class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500"
               />
-              <div class="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent"></div>
-              <span class="absolute top-3 left-3 bg-red-600 text-white font-extrabold text-[11px] tracking-wider uppercase px-2.5 py-1 rounded shadow">
-                <i class="fa-solid fa-bolt mr-1"></i> Special Report
+              <div class="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/15 to-transparent"></div>
+              <span class="absolute top-3.5 left-3.5 inline-flex items-center gap-1.5 bg-red-600 text-white text-[10px] font-extrabold uppercase tracking-wider px-3 py-1 rounded-md shadow-sm">
+                <i class="fa-solid fa-bolt text-[9px]"></i> Special Report
               </span>
-              <div class="absolute bottom-3 left-4 right-4 text-white">
-                <span class="text-xs font-bold text-red-400 uppercase tracking-wider">Lead Anchor Analysis</span>
-              </div>
+              <span class="absolute bottom-3 left-4 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-200/95">
+                Lead Anchor Analysis
+              </span>
             </a>
             {{ card_menu(lead) }}
           </div>
 
           <div class="p-5 sm:p-6 flex-1 flex flex-col justify-between">
             <div>
-              <div class="flex flex-wrap items-center gap-2 sm:gap-3 text-xs text-slate-500 mb-2">
-                <span class="font-bold text-red-600 uppercase tracking-wider">World Wire</span>
-                <span>•</span>
-                <span><i class="fa-regular fa-clock mr-1"></i>3 min read</span>
+              <div class="flex items-center gap-2 text-[11px] text-slate-500 mb-2">
+                <span class="font-extrabold text-red-600 uppercase tracking-wider">World Wire</span>
                 <span>•</span>
                 <span>SNN Bureau</span>
               </div>
 
-              <h3 class="font-editorial text-2xl sm:text-3xl font-extrabold text-slate-900 leading-snug mb-3 group-hover:text-red-600 transition-colors">
+              <h3 class="font-editorial text-2xl sm:text-[28px] font-extrabold text-slate-900 leading-tight mb-2.5 group-hover:text-red-600 transition-colors line-clamp-3">
                 <a href="{{ url_for('article.article', article_id=lead.id) }}">
                   {{ lead.title }}
                 </a>
               </h3>
 
-              <p class="text-slate-600 text-sm sm:text-base leading-relaxed line-clamp-3 mb-4">
+              <p class="text-slate-600 text-xs sm:text-sm leading-relaxed line-clamp-3 mb-4">
                 {{ lead.summary }}
               </p>
             </div>
 
-            <div class="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
-              <a href="{{ url_for('article.article', article_id=lead.id) }}" class="text-xs font-bold uppercase tracking-wider text-slate-900 hover:text-red-600 flex items-center gap-1.5 transition">
-                <span>Read Full Coverage</span>
-                <i class="fa-solid fa-arrow-right text-[10px]"></i>
+            <div class="pt-3.5 border-t border-slate-100 flex items-center justify-between gap-2 text-xs font-semibold">
+              <a href="{{ url_for('article.article', article_id=lead.id) }}" class="text-slate-900 hover:text-red-600 transition flex items-center gap-1 shrink-0">
+                Full Story <i class="fa-solid fa-chevron-right text-[10px]"></i>
               </a>
 
-             
-<div
-    data-url="{{ url_for('reactions.react_to_article', article_id=lead.id) }}"
-    data-logged-in="{{ 'true' if session.get('user') else 'false' }}"
-    class="reaction-group flex items-center gap-2"
->
-    <span class="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 mr-1" title="Views">
-        <i class="fa-regular fa-eye text-slate-400"></i>
-        {{ lead.views or 0 }}
-    </span>
-
-    <button
-        type="button"
-        class="reaction-btn"
-        data-reaction="like"
-        aria-pressed="{{ 'true' if lead.user_reaction == 'like' else 'false' }}"
-        class="reaction-btn px-3 py-2 rounded-lg text-xs font-semibold transition
-          {% if user_reaction == 'like' %}bg-blue-100 text-blue-700{% else %}bg-slate-100 text-slate-600{% endif %}"
-    >
-        <i class="{{ 'fa-solid' if lead.user_reaction == 'like' else 'fa-regular' }} fa-thumbs-up"></i>
-        <span class="reaction-count">{{ lead.likes|default(0, true) }}</span>
-    </button>
-
-    <button
-        type="button"
-        class="reaction-btn"
-        data-reaction="dislike"
-        aria-pressed="{{ 'true' if lead.user_reaction == 'dislike' else 'false' }}"
-    >
-        <i class="{{ 'fa-solid' if lead.user_reaction == 'dislike' else 'fa-regular' }} fa-thumbs-down"></i>
-        <span class="reaction-count">{{ lead.dislikes|default(0, true) }}</span>
-    </button>
-</div>
-
+              <div
+                data-url="{{ url_for('reactions.react_to_article', article_id=lead.id) }}"
+                data-logged-in="{{ 'true' if session.get('user') else 'false' }}"
+                class="reaction-group flex items-center gap-1.5"
+              >
+                <span class="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 mr-0.5" title="Views">
+                  <i class="fa-regular fa-eye text-slate-400"></i> {{ lead.views|default(0, true) }}
+                </span>
+                <button
+                  type="button"
+                  data-reaction="like"
+                  aria-pressed="{{ 'true' if lead.user_reaction == 'like' else 'false' }}"
+                  aria-label="Like article"
+                  class="reaction-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition
+                  {% if lead.user_reaction == 'like' %}bg-blue-100 text-blue-700{% else %}bg-slate-100 text-slate-600{% endif %}"
+                >
+                  <i class="fa-thumbs-up mr-1 {% if lead.user_reaction == 'like' %}fa-solid{% else %}fa-regular{% endif %}"></i>
+                  <span class="reaction-count">{{ lead.likes|default(0, true) }}</span>
+                </button>
+                <button
+                  type="button"
+                  data-reaction="dislike"
+                  aria-pressed="{{ 'true' if lead.user_reaction == 'dislike' else 'false' }}"
+                  aria-label="Dislike article"
+                  class="reaction-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition
+                  {% if lead.user_reaction == 'dislike' %}bg-red-100 text-red-700{% else %}bg-slate-100 text-slate-600{% endif %}"
+                >
+                  <i class="fa-thumbs-down mr-1 {% if lead.user_reaction == 'dislike' %}fa-solid{% else %}fa-regular{% endif %}"></i>
+                  <span class="reaction-count">{{ lead.dislikes|default(0, true) }}</span>
+                </button>
+              </div>
             </div>
           </div>
         </article>
 
-        <!-- 2. Fast Wire Feed & Secondary Lead Stories (5 cols) -->
-        <div class="lg:col-span-5 flex flex-col gap-4">
-          
-          <!-- Secondary Top Story (if available) -->
-          {% if articles|length > 1 %}
-            {% set second_art = articles[1] %}
-            <article class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm hover:shadow-md transition-all flex flex-col sm:flex-row group">
-              <div class="sm:w-2/5 aspect-video sm:aspect-auto overflow-hidden bg-slate-900 relative shrink-0">
-                <a href="{{ url_for('article.article', article_id=second_art.id) }}" class="block w-full h-full">
-                  <img
-                    src="{{ second_art.image_url }}"
-                    alt="{{ second_art.title }}"
-                    onerror="this.onerror=null; this.src='/static/images/news-placeholder.svg';"
-                    class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    loading="lazy"
-                  />
-                  <span class="absolute top-2.5 left-2.5 bg-slate-900/90 text-white font-bold text-[10px] px-2 py-0.5 rounded">
-                    Top Story
-                  </span>
-                </a>
-                {{ card_menu(second_art) }}
-              </div>
+        <!-- Right Column: 1 Secondary Featured Card + 5 Top Wire Articles Below -->
+        <div class="lg:col-span-5 flex flex-col gap-5">
+          {% if featured_articles|length > 1 %}
+          {% set second = featured_articles[1] %}
+          <!-- 2. Secondary Side Featured Card -->
+          <article class="bg-white rounded-2xl border border-slate-200/90 shadow-sm hover:shadow-md transition-all overflow-hidden flex flex-col sm:flex-row group">
+            <div class="relative sm:w-[44%] h-48 sm:h-auto shrink-0 overflow-hidden bg-slate-900">
+              <a href="{{ url_for('article.article', article_id=second.id) }}" class="block w-full h-full">
+                <img
+                  src="{{ second.image_url }}"
+                  alt="{{ second.title }}"
+                  onerror="this.onerror=null; this.src='/static/images/news-placeholder.svg';"
+                  class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
+                  loading="lazy"
+                />
+                <span class="absolute top-2.5 left-2.5 bg-slate-900/90 text-white text-[10px] font-bold px-2.5 py-1 rounded-md">
+                  Top Story
+                </span>
+              </a>
+              {{ card_menu(second) }}
+            </div>
 
-              <div class="p-4 flex-1 flex flex-col justify-between">
-                <div>
-                  <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                    <span>Fast Wire</span>
-                    <span class="font-medium normal-case text-slate-400">2 min read</span>
-                  </div>
-                  <h4 class="font-editorial text-lg font-bold text-slate-900 leading-snug my-1 group-hover:text-red-600 transition line-clamp-2">
-                    <a href="{{ url_for('article.article', article_id=second_art.id) }}">
-                      {{ second_art.title }}
-                    </a>
-                  </h4>
-                  <p class="text-slate-600 text-xs line-clamp-2 leading-relaxed">
-                    {{ second_art.summary }}
-                  </p>
+            <div class="p-4 flex-1 flex flex-col justify-between min-w-0">
+              <div>
+                <div class="flex items-center justify-between gap-2 text-[10px] text-slate-500 mb-1.5">
+                  <span class="font-extrabold uppercase tracking-wider text-slate-500">Fast Wire</span>
+                  <span class="text-slate-400 font-medium">Featured</span>
                 </div>
 
-                <div class="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
-                  <div data-url="{{ url_for('reactions.react_to_article', article_id=second_art.id) }}" class="reaction-group flex items-center gap-1.5">
-                    <span class="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 mr-0.5" title="Views">
-                      <i class="fa-regular fa-eye text-slate-400"></i> {{ second_art.views|default(0, true) }}
-                    </span>
-                    <button type="button" class="reaction-btn !px-2 !py-1 !text-[11px]" data-reaction="like" data-active="{{ 'true' if second_art.user_reaction|default(none) == 'like' else 'false' }}" aria-label="Like article">
-                      <i class="fa-regular fa-thumbs-up"></i>
-                      <span class="reaction-count">{{ second_art.likes|default(0, true) }}</span>
-                    </button>
-                    <button type="button" class="reaction-btn !px-2 !py-1 !text-[11px]" data-reaction="dislike" data-active="{{ 'true' if second_art.user_reaction|default(none) == 'dislike' else 'false' }}" aria-label="Dislike article">
-                      <i class="fa-regular fa-thumbs-down"></i>
-                      <span class="reaction-count">{{ second_art.dislikes|default(0, true) }}</span>
-                    </button>
-                  </div>
-
-                  <a href="{{ url_for('article.article', article_id=second_art.id) }}" class="font-bold text-slate-900 hover:text-red-600 shrink-0">
-                    Read →
+                <h3 class="font-editorial text-base sm:text-[17px] font-bold text-slate-900 leading-snug mb-1.5 group-hover:text-red-600 transition-colors line-clamp-3">
+                  <a href="{{ url_for('article.article', article_id=second.id) }}">
+                    {{ second.title }}
                   </a>
-                </div>
+                </h3>
+
+                <p class="text-slate-600 text-xs leading-relaxed line-clamp-2 mb-3">
+                  {{ second.summary }}
+                </p>
               </div>
-            </article>
+
+              <div class="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-1.5 text-[11px] font-semibold">
+                <div
+                  data-url="{{ url_for('reactions.react_to_article', article_id=second.id) }}"
+                  data-logged-in="{{ 'true' if session.get('user') else 'false' }}"
+                  class="reaction-group flex items-center gap-1"
+                >
+                  <span class="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 mr-0.5" title="Views">
+                    <i class="fa-regular fa-eye text-slate-400"></i> {{ second.views|default(0, true) }}
+                  </span>
+                  <button
+                    type="button"
+                    data-reaction="like"
+                    aria-pressed="{{ 'true' if second.user_reaction == 'like' else 'false' }}"
+                    aria-label="Like article"
+                    class="reaction-btn px-2 py-1 rounded-md text-[11px] font-semibold transition
+                    {% if second.user_reaction == 'like' %}bg-blue-100 text-blue-700{% else %}bg-slate-100 text-slate-600{% endif %}"
+                  >
+                    <i class="fa-thumbs-up mr-0.5 {% if second.user_reaction == 'like' %}fa-solid{% else %}fa-regular{% endif %}"></i>
+                    <span class="reaction-count">{{ second.likes|default(0, true) }}</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-reaction="dislike"
+                    aria-pressed="{{ 'true' if second.user_reaction == 'dislike' else 'false' }}"
+                    aria-label="Dislike article"
+                    class="reaction-btn px-2 py-1 rounded-md text-[11px] font-semibold transition
+                    {% if second.user_reaction == 'dislike' %}bg-red-100 text-red-700{% else %}bg-slate-100 text-slate-600{% endif %}"
+                  >
+                    <i class="fa-thumbs-down mr-0.5 {% if second.user_reaction == 'dislike' %}fa-solid{% else %}fa-regular{% endif %}"></i>
+                    <span class="reaction-count">{{ second.dislikes|default(0, true) }}</span>
+                  </button>
+                </div>
+
+                <a href="{{ url_for('article.article', article_id=second.id) }}" class="text-slate-900 hover:text-red-600 transition flex items-center gap-1 shrink-0 font-bold">
+                  Read <i class="fa-solid fa-arrow-right text-[9px]"></i>
+                </a>
+              </div>
+            </div>
+          </article>
           {% endif %}
 
-          <!-- Fast Wire Live Chronological List -->
-          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex-1 flex flex-col">
-            <div class="flex items-center justify-between pb-3 border-b border-slate-200 mb-2">
-              <h4 class="font-bold text-xs uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
-                <i class="fa-solid fa-bolt text-amber-500"></i> Fast Wire • Just In
-              </h4>
-              <a href="/thirdpage" class="text-[11px] font-bold text-blue-600 hover:text-blue-800">
-                Full Wire →
+          {% if featured_articles|length > 2 %}
+          <!-- 3–7. Top Wire Sub-Section (Exactly 5 Articles -> Total 7 Top News) -->
+          <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-5 flex-1 flex flex-col justify-between">
+            <div class="flex items-center justify-between pb-2.5 mb-1 border-b border-slate-100">
+              <div class="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate-800">
+                <i class="fa-solid fa-bolt text-amber-500"></i>
+                <span>Fast Wire • Top Briefs</span>
+              </div>
+              <a href="#latest-wire" class="text-[11px] font-bold text-slate-500 hover:text-red-600 transition flex items-center gap-1">
+                Full Wire <i class="fa-solid fa-arrow-right text-[9px]"></i>
               </a>
             </div>
 
-            <div class="divide-y divide-slate-100 overflow-y-auto max-h-[300px] pr-1">
-              {% for wire in articles[2:7] %}
-              <a href="{{ url_for('article.article', article_id=wire.id) }}" class="py-2.5 block group transition">
-                <div class="flex items-center gap-2 mb-1">
-                  <span class="text-[10px] font-extrabold text-red-600 uppercase tracking-wider">
-                    BULLETIN
-                  </span>
-                  <span class="text-slate-300">•</span>
-                  <span class="text-[11px] text-slate-400">Recent</span>
+            <div class="divide-y divide-slate-100 flex-1 flex flex-col justify-between">
+              {% for article in featured_articles[2:7] %}
+              <article class="wire-item py-2.5 first:pt-2 last:pb-0.5 flex items-start justify-between gap-3 group">
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-1.5 text-[10px]">
+                    <span class="font-extrabold uppercase tracking-wider text-red-600">Bulletin</span>
+                    <span class="text-slate-300">•</span>
+                    <span class="text-slate-400 font-medium">Top #{{ loop.index + 2 }}</span>
+                  </div>
+                  <h4 class="font-editorial text-[13.5px] sm:text-sm font-bold text-slate-900 leading-snug mt-0.5 group-hover:text-red-600 transition-colors line-clamp-2">
+                    <a href="{{ url_for('article.article', article_id=article.id) }}">
+                      {{ article.title }}
+                    </a>
+                  </h4>
                 </div>
-                <h5 class="text-xs sm:text-sm font-semibold text-slate-900 group-hover:text-red-600 transition leading-snug line-clamp-2">
-                  {{ wire.title }}
-                </h5>
-              </a>
+                {{ card_menu(article) }}
+              </article>
               {% endfor %}
             </div>
           </div>
-
+          {% endif %}
         </div>
-
       </div>
     </section>
+    {% endif %}
 
-    <!-- 📰 Top Headlines Grid: Curated Reports -->
-    <section class="mb-14">
+    <!-- 📰 Latest Channel Wire: Chronological Newest Reports -->
+    {% if articles and articles|length > 0 %}
+    <section id="latest-wire" class="mb-14">
       <div class="news-desk-header">
         <h2 class="news-desk-title">
-          <i class="fa-solid fa-list-check"></i> Latest Channel Wire
+          <i class="fa-solid fa-bolt text-amber-500"></i> Latest Channel Wire
         </h2>
         <a href="/thirdpage" class="news-desk-link">
-          <span>Explore Archive</span>
+          <span>Full Archive</span>
           <i class="fa-solid fa-arrow-right"></i>
         </a>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {% for article in articles[1:13] %}
+        {% for article in articles[:12] %}
         <article class="news-standard-card group">
           <div class="card-thumb relative">
             <a href="{{ url_for('article.article', article_id=article.id) }}" class="block w-full h-full">
@@ -489,7 +458,7 @@
                 loading="lazy"
               />
               <span class="news-badge-tag">
-                {{ current_tag if current_tag != 'All' else 'Newsdesk' }}
+                {% if loop.first %}Latest{% else %}{{ current_tag if current_tag != 'All' else 'Newsdesk' }}{% endif %}
               </span>
             </a>
             {{ card_menu(article) }}
@@ -500,7 +469,7 @@
               <div class="flex items-center gap-2 text-[11px] text-slate-500 mb-2">
                 <span class="font-bold text-red-600 uppercase tracking-wider">SNN Verified</span>
                 <span>•</span>
-                <span>2 min read</span>
+                <span>Just In</span>
               </div>
 
               <h3 class="font-editorial text-xl font-bold text-slate-900 leading-snug mb-2 group-hover:text-red-600 transition-colors line-clamp-2">
@@ -516,20 +485,37 @@
 
             <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs font-semibold">
               <a href="{{ url_for('article.article', article_id=article.id) }}" class="text-slate-900 hover:text-red-600 transition flex items-center gap-1 shrink-0">
-                <span>Full Story</span>
-                <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                Full Story <i class="fa-solid fa-chevron-right text-[10px]"></i>
               </a>
 
-              <div data-url="{{ url_for('reactions.react_to_article', article_id=article.id) }}" class="reaction-group flex items-center gap-1.5">
+              <div
+                data-url="{{ url_for('reactions.react_to_article', article_id=article.id) }}"
+                data-logged-in="{{ 'true' if session.get('user') else 'false' }}"
+                class="reaction-group flex items-center gap-1.5"
+              >
                 <span class="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 mr-0.5" title="Views">
                   <i class="fa-regular fa-eye text-slate-400"></i> {{ article.views|default(0, true) }}
                 </span>
-                <button type="button" class="reaction-btn" data-reaction="like" data-active="{{ 'true' if article.user_reaction|default(none) == 'like' else 'false' }}" aria-label="Like article">
-                  <i class="fa-regular fa-thumbs-up"></i>
+                <button
+                  type="button"
+                  data-reaction="like"
+                  aria-pressed="{{ 'true' if article.user_reaction == 'like' else 'false' }}"
+                  aria-label="Like article"
+                  class="reaction-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition
+                  {% if article.user_reaction == 'like' %}bg-blue-100 text-blue-700{% else %}bg-slate-100 text-slate-600{% endif %}"
+                >
+                  <i class="fa-thumbs-up mr-1 {% if article.user_reaction == 'like' %}fa-solid{% else %}fa-regular{% endif %}"></i>
                   <span class="reaction-count">{{ article.likes|default(0, true) }}</span>
                 </button>
-                <button type="button" class="reaction-btn" data-reaction="dislike" data-active="{{ 'true' if article.user_reaction|default(none) == 'dislike' else 'false' }}" aria-label="Dislike article">
-                  <i class="fa-regular fa-thumbs-down"></i>
+                <button
+                  type="button"
+                  data-reaction="dislike"
+                  aria-pressed="{{ 'true' if article.user_reaction == 'dislike' else 'false' }}"
+                  aria-label="Dislike article"
+                  class="reaction-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition
+                  {% if article.user_reaction == 'dislike' %}bg-red-100 text-red-700{% else %}bg-slate-100 text-slate-600{% endif %}"
+                >
+                  <i class="fa-thumbs-down mr-1 {% if article.user_reaction == 'dislike' %}fa-solid{% else %}fa-regular{% endif %}"></i>
                   <span class="reaction-count">{{ article.dislikes|default(0, true) }}</span>
                 </button>
               </div>
@@ -539,6 +525,7 @@
         {% endfor %}
       </div>
     </section>
+    {% endif %}
 
     {% else %}
     <!-- Empty State -->
@@ -581,117 +568,125 @@
 
   <!-- Core Javascript -->
   <script src="{{ url_for('static', filename='nav.js') }}"></script>
-<script>
-document.addEventListener("click", async (event) => {
-    const btn = event.target.closest(".reaction-btn");
-    if (!btn) return;
+  <script>
+  document.addEventListener("click", async (event) => {
+    const button = event.target.closest(".reaction-btn");
+    if (!button) return;
 
     event.preventDefault();
     event.stopPropagation();
 
-    {% if not session.get('user') %}
-        alert("Please log in to like or dislike articles.");
+    const group = button.closest(".reaction-group");
+    if (!group || button.disabled) return;
+
+    if (group.dataset.loggedIn !== "true") {
+      alert("Please sign in to react to articles.");
+      const next = encodeURIComponent(window.location.pathname + window.location.search);
+      window.location.href = `/auth/login?next=${next}`;
+      return;
+    }
+
+    const url = group.dataset.url;
+    if (!url) return;
+
+    const matchingGroups = document.querySelectorAll(`.reaction-group[data-url="${CSS.escape(url)}"]`);
+    const allButtons = Array.from(matchingGroups).flatMap((g) => Array.from(g.querySelectorAll(".reaction-btn")));
+
+    allButtons.forEach((btn) => (btn.disabled = true));
+
+    try {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Accept": "application/json"
+        },
+        credentials: "same-origin",
+        body: JSON.stringify({ reaction: button.dataset.reaction })
+      });
+
+      if (response.status === 401) {
+        alert("Please sign in to react to articles.");
+        const next = encodeURIComponent(window.location.pathname + window.location.search);
+        window.location.href = `/auth/login?next=${next}`;
         return;
-    {% else %}
-        const group = btn.closest(".reaction-group");
-        if (!group || btn.disabled) return;
+      }
 
-        const url = group.dataset.url;
+      if (!response.ok) throw new Error("Unable to update reaction.");
 
-        if (!url) {
-            alert("Reaction endpoint is missing.");
-            return;
+      const result = await response.json();
+
+      allButtons.forEach((btn) => {
+        const type = btn.dataset.reaction;
+        const active = result.user_reaction === type;
+        const count = type === "like" ? result.likes : result.dislikes;
+
+        if (count !== undefined) {
+          btn.querySelector(".reaction-count").textContent = count;
         }
 
-        const buttons = group.querySelectorAll(".reaction-btn");
-        buttons.forEach(b => b.disabled = true);
+        btn.setAttribute("aria-pressed", String(active));
+        btn.classList.toggle("bg-slate-100", !active);
+        btn.classList.toggle("text-slate-600", !active);
+        btn.classList.toggle(type === "like" ? "bg-blue-100" : "bg-red-100", active);
+        btn.classList.toggle(type === "like" ? "text-blue-700" : "text-red-700", active);
 
-        try {
-            const response = await fetch(url, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    "Accept": "application/json"
-                },
-                credentials: "same-origin",
-                body: JSON.stringify({
-                    reaction: btn.dataset.reaction
-                })
-            });
-
-            if (response.status === 401) {
-                alert("Please log in to like or dislike articles.");
-                return;
-            }
-
-            if (!response.ok) {
-                throw new Error("Reaction request failed");
-            }
-
-            const data = await response.json();
-
-            group.querySelectorAll(".reaction-btn").forEach(b => {
-                const type = b.dataset.reaction;
-                const active = data.user_reaction === type;
-
-                b.dataset.active = String(active);
-                b.classList.toggle("is-liked", active && type === "like");
-                b.classList.toggle("is-disliked", active && type === "dislike");
-
-                b.querySelector(".reaction-count").textContent =
-                    type === "like" ? data.likes : data.dislikes;
-            });
-        } catch (error) {
-            console.error("Reaction error:", error);
-            alert("Could not update your reaction. Please try again.");
-        } finally {
-            buttons.forEach(b => b.disabled = false);
+        const icon = btn.querySelector("i");
+        if (icon) {
+          icon.classList.toggle("fa-solid", active);
+          icon.classList.toggle("fa-regular", !active);
         }
-    {% endif %}
-}, true);
-</script>
+      });
+    } catch (error) {
+      console.error("Reaction error:", error);
+      alert(error.message || "Could not update your reaction.");
+    } finally {
+      allButtons.forEach((btn) => (btn.disabled = false));
+    }
+  }, true);
+  </script>
   {% include "loader.html" %}
-<dialog id="card-menu-dialog">
-<h3 class="font-bold text-slate-900 mb-3">Article options</h3>
-<button id="card-share">Share article</button>
-<button id="card-save">Save article</button>
-<button id="card-print">Print / Download PDF</button>
-<button onclick="document.getElementById('card-menu-dialog').close()">Close</button>
-</dialog>
-<script>
-let activeCard;
-function openCardMenu(button) {
-  activeCard = button;
-  document.getElementById('card-save').textContent =
-    button.dataset.saved === 'true' ? 'Remove saved article' : 'Save article';
-  document.getElementById('card-menu-dialog').showModal();
-}
-document.getElementById('card-share').onclick = async () => {
-  try {
-    await navigator.clipboard.writeText(new URL(activeCard.dataset.url, location.origin).href);
-    alert('Article link copied');
-  } catch(e) { prompt('Copy article link:', activeCard.dataset.url); }
-};
-document.getElementById('card-print').onclick = () => {
-  const w = window.open(activeCard.dataset.url, '_blank'); if(w) alert('Use Print on the article page.');
-};
-document.getElementById('card-save').onclick = async () => {
-  {% if not session.get('user') %}
-  alert('Please sign in to save articles.');
-  location.href = '/login/google?next=' + encodeURIComponent(activeCard.dataset.url);
-  {% else %}
-  try {
-    const r = await fetch(activeCard.dataset.save, {
-      method:'POST', headers:{'Accept':'application/json'}
-    });
-    if (!r.ok) throw new Error('Save failed');
-    activeCard.dataset.saved = activeCard.dataset.saved === 'true' ? 'false' : 'true';
+  <dialog id="card-menu-dialog">
+    <h3 class="font-bold text-slate-900 mb-3">Article options</h3>
+    <button id="card-share">Share article</button>
+    <button id="card-save">Save article</button>
+    <button id="card-print">Print / Download PDF</button>
+    <button onclick="document.getElementById('card-menu-dialog').close()">Close</button>
+  </dialog>
+  <script>
+  let activeCard;
+  function openCardMenu(button) {
+    activeCard = button;
     document.getElementById('card-save').textContent =
-      activeCard.dataset.saved === 'true' ? 'Remove saved article' : 'Save article';
-  } catch(e) { alert('Could not update saved article.'); }
-  {% endif %}
-};
-</script>
+      button.dataset.saved === 'true' ? 'Remove saved article' : 'Save article';
+    document.getElementById('card-menu-dialog').showModal();
+  }
+  document.getElementById('card-share').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(new URL(activeCard.dataset.url, location.origin).href);
+      alert('Article link copied');
+    } catch(e) { prompt('Copy article link:', activeCard.dataset.url); }
+  };
+  document.getElementById('card-print').onclick = () => {
+    const w = window.open(activeCard.dataset.url, '_blank'); if(w) alert('Use Print on the article page.');
+  };
+  document.getElementById('card-save').onclick = async () => {
+    {% if not session.get('user') %}
+    alert('Please sign in to save articles.');
+    location.href = '/login/google?next=' + encodeURIComponent(activeCard.dataset.url);
+    {% else %}
+    try {
+      const r = await fetch(activeCard.dataset.save, {
+        method:'POST', headers:{'Accept':'application/json'}
+      });
+      if (!r.ok) throw new Error('Save failed');
+      activeCard.dataset.saved = activeCard.dataset.saved === 'true' ? 'false' : 'true';
+      document.getElementById('card-save').textContent =
+        activeCard.dataset.saved === 'true' ? 'Remove saved article' : 'Save article';
+    } catch(e) { alert('Could not update saved article.'); }
+    {% endif %}
+  };
+  </script>
 </body>
 
 </html>

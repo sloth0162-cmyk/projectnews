@@ -53,7 +53,49 @@
           <i class="fa-solid fa-arrow-right text-[10px]"></i>
         </a>
       </div>
+        <!-- Like / Dislike Controls -->
+      <div class="px-4 py-3 border-t border-slate-100 flex items-center justify-between">
+
+        <span class="text-xs text-slate-500 font-semibold">
+          Reader Reactions
+        </span>
+
+        <div
+          data-url="{{ url_for('reactions.react_to_article', article_id=article.id) }}"
+          data-logged-in="{{ 'true' if session.get('user') else 'false' }}"
+          class="reaction-group flex items-center gap-2"
+        >
+
+          <!-- Like -->
+          <button
+            type="button"
+            data-reaction="like"
+            aria-pressed="{{ 'true' if article.user_reaction == 'like' else 'false' }}"
+            aria-label="Like article"
+            class="reaction-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition
+            {% if article.user_reaction == 'like' %}bg-blue-100 text-blue-700{% else %}bg-slate-100 text-slate-600{% endif %}"
+          >
+            <i class="fa-thumbs-up mr-1 {% if article.user_reaction == 'like' %}fa-solid{% else %}fa-regular{% endif %}"></i>
+            <span class="reaction-count">{{ article.likes|default(0, true) }}</span>
+          </button>
+
+          <!-- Dislike -->
+          <button
+            type="button"
+            data-reaction="dislike"
+            aria-pressed="{{ 'true' if article.user_reaction == 'dislike' else 'false' }}"
+            aria-label="Dislike article"
+            class="reaction-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition
+            {% if article.user_reaction == 'dislike' %}bg-red-100 text-red-700{% else %}bg-slate-100 text-slate-600{% endif %}"
+          >
+            <i class="fa-thumbs-down mr-1 {% if article.user_reaction == 'dislike' %}fa-solid{% else %}fa-regular{% endif %}"></i>
+            <span class="reaction-count">{{ article.dislikes|default(0, true) }}</span>
+          </button>
+
+        </div>
+      </div>
     </article>
+    
     {% endfor %}
   {% else %}
     <div class="bg-white border border-slate-200 rounded-xl p-8 text-center w-full">

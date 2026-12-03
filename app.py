@@ -147,7 +147,6 @@ def sitemap():
     return Response("\n".join(xml), mimetype="application/xml")
 
 
-
 # -----------------------------
 # 📰 Dashboard (Main Page)
 # -----------------------------
@@ -182,7 +181,66 @@ def dashboard_page():
         print(f"⚠️ Error fetching articles: {e}")
         articles = []
 
-    # Fetch finance preview
+    # -----------------------------
+    # 👍 Fetch article reactions
+    # -----------------------------
+    user = session.get("user")
+
+    article_ids = [article["id"] for article in articles]
+
+    # Initialize reaction values
+    for article in articles:
+        article["likes"] = 0
+        article["dislikes"] = 0
+        article["user_reaction"] = None
+
+    if article_ids:
+        try:
+            reactions_result = supabase.rpc(
+            "get_article_reaction_counts"
+        ).execute()
+            reaction_data = {
+            str(row["article_id"]): row
+            for row in (reactions_result.data or [])
+        }
+
+            # Attach aggregate counts
+            for article in articles:
+                data = reaction_data.get(str(article["id"]), {})
+
+                article["likes"] = data.get("likes", 0)
+                article["dislikes"] = data.get("dislikes", 0)
+
+            print("Total reaction summaries fetched:", len(reaction_data))
+
+        except Exception as e:
+            print(f"⚠️ Error fetching article reactions: {e}")
+
+# -----------------------------
+# 🔥 Rank articles by engagement
+# -----------------------------
+    for article in articles:
+        views = int(article.get("views") or 0)
+        likes = int(article.get("likes") or 0)
+        dislikes = int(article.get("dislikes") or 0)
+
+        article["engagement_score"] = (views / 2) + likes - (dislikes / 2)
+
+
+# Latest keeps the original database order
+    latest_articles = articles
+
+# Top Stories gets a separately sorted copy
+    top_articles = sorted(
+        articles,
+        key=lambda article: article["engagement_score"],
+        reverse=True
+        )
+
+
+    # -----------------------------
+    # 💹 Fetch finance preview
+    # -----------------------------
     try:
         finance_result = (
             supabase.table("finance_articles")
@@ -196,63 +254,9 @@ def dashboard_page():
         print(f"⚠️ Error fetching finance_articles: {e}")
         finance_articles = []
 
-    # Fetch reactions for all dashboard articles
- 
-    # Fetch reactions for all dashboard articles
-    article_ids = [article["id"] for article in articles]
-    user = session.get("user")
-
-    # Set default reaction values for every article
-    for article in articles:
-        article["likes"] = 0
-        article["dislikes"] = 0
-        article["user_reaction"] = None
-
-    if article_ids:
-        try:
-            reactions_result = (
-                supabase.table("article_reactions")
-                .select("*")
-                .in_("article_id", article_ids)
-                .execute()
-            )
-
-            reactions = reactions_result.data or []
-
-            # Group reactions by article ID
-            reaction_data = {}
-
-            for reaction in reactions:
-                article_id = str(reaction["article_id"])
-
-                if article_id not in reaction_data:
-                    reaction_data[article_id] = {
-                        "likes": 0,
-                        "dislikes": 0,
-                        "user_reaction": None
-                    }
-
-                if reaction["reaction"] == "like":
-                    reaction_data[article_id]["likes"] += 1
-
-                elif reaction["reaction"] == "dislike":
-                    reaction_data[article_id]["dislikes"] += 1
-
-                if user and str(reaction["user_id"]) == str(user["id"]):
-                    reaction_data[article_id]["user_reaction"] = reaction["reaction"]
-
-            # Attach reaction data to each article
-            for article in articles:
-                data = reaction_data.get(str(article["id"]), {})
-
-                article["likes"] = data.get("likes", 0)
-                article["dislikes"] = data.get("dislikes", 0)
-                article["user_reaction"] = data.get("user_reaction")
-
-        except Exception as e:
-            print(f"⚠️ Error fetching dashboard reactions: {e}")
-
-    # Fetch Reliance stock data
+    # -----------------------------
+    # 📈 Fetch Reliance stock data
+    # -----------------------------
     try:
         reliance_data = get_reliance_data()
     except Exception as e:
@@ -261,11 +265,13 @@ def dashboard_page():
 
     return render_template(
         "dashboard.html",
-        articles=articles,
+        articles=latest_articles,
+        top_articles=top_articles,
+        
         finance_articles=finance_articles,
-        current_tag=tag or "All",
         search_query=search,
-        reliance_data=reliance_data
+        reliance_data=reliance_data,
+        
     )
 
 #about

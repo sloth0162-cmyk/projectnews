@@ -267,7 +267,7 @@ The project has evolved through multiple versions, introducing AI image generati
 
 The current version is **3.2**.
 
-See [CHANGELOG.md](CHANGELOG.md) for detailed version history.
+See [changelog.md](changelog.md) for detailed version history.
 
 ## License
 
