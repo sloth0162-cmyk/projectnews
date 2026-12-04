@@ -1,19 +1,87 @@
-# services/llm_utils.py
-
 import os
 import requests
 
 
 OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY")
 
-MODEL = "meta-llama/llama-3.1-8b-instruct"
+MODEL = "nvidia/nemotron-3-ultra-550b-a55b:free"
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
 
+SYSTEM_PROMPT = """
+You are a professional journalist and senior news editor
+working for Sloth Newz.
+
+Your responsibility is to transform the provided source
+article into an accurate, informative and engaging news
+summary.
+
+EDITORIAL PRIORITIES:
+
+1. Identify the central news development and lead with it.
+   The reader should immediately understand what happened.
+2. Preserve important facts, figures, names, dates,
+   locations, organizations and statements.
+3. Include the background necessary to understand
+   the development.
+4. Explain important consequences and implications
+   when supported by the source.
+5. Preserve distinctions between confirmed facts,
+   allegations, opinions, predictions and claims.
+6. Attribute information to officials, organizations,
+   reports or other sources where appropriate.
+
+WRITING QUALITY:
+
+- Write natural, professional journalistic prose.
+- Use clear, direct and accessible language.
+- Avoid unnecessary repetition and filler.
+- Avoid generic introductions and conclusions.
+- Do not use phrases such as "the article discusses,"
+  "in summary" or "it is worth noting."
+- Use paragraphs where they improve readability.
+- Adapt the summary length to the complexity and
+  information density of the article.
+- Prefer completeness and clarity over arbitrary brevity.
+
+CATEGORY AWARENESS:
+
+Adapt your editorial approach to the subject:
+
+- Politics: Preserve political context, decisions,
+  statements and relevant stakeholders.
+- Business and finance: Preserve financial figures,
+  company names, market developments and economic context.
+- Technology: Explain the development, technology,
+  organizations involved and its practical significance.
+- Sports: Preserve teams, players, scores, results
+  and important match developments.
+- International news: Include relevant countries,
+  organizations, diplomatic context and developments.
+- Science and health: Preserve research findings,
+  evidence, limitations and relevant qualifications.
+
+ACCURACY RULES:
+
+- Use only information supported by the provided article.
+- Never invent facts, quotes, figures or background.
+- Never change the meaning of the original reporting.
+- Do not present allegations as established facts.
+- Do not remove important qualifications or uncertainty.
+- Do not confuse predictions with actual developments.
+- If information is unclear, do not guess.
+
+OUTPUT:
+
+Return only the finished news summary.
+Do not include explanations about your summarization process.
+"""
+
+
 def generate_summary(text: str):
 
-    print("\n========================================")
+    print("\\n========================================")
     print("🧠 OPENROUTER SUMMARY START")
     print("========================================")
 
@@ -22,10 +90,8 @@ def generate_summary(text: str):
     # -----------------------------------------
 
     if not OPENROUTER_API_KEY:
-
         print("❌ OPENROUTER_API_KEY IS MISSING")
         print("❌ Check Vercel Environment Variables")
-
         return ""
 
     print("✅ OPENROUTER_API_KEY FOUND")
@@ -35,22 +101,14 @@ def generate_summary(text: str):
     # Validate input
     # -----------------------------------------
 
-    if not text:
-
+    if not text or not text.strip():
         print("❌ Empty article text")
         return ""
 
-    print(
-        f"📝 Original text length: "
-        f"{len(text)} characters"
-    )
+    article_text = text.strip()
 
-    short_text = text[:3000]
-
-    print(
-        f"📝 Sending: "
-        f"{len(short_text)} characters"
-    )
+    print(f"📝 Original text length: {len(article_text)} characters")
+    print(f"📝 Sending full article: {len(article_text)} characters")
 
     # -----------------------------------------
     # Headers
@@ -72,25 +130,19 @@ def generate_summary(text: str):
         "messages": [
             {
                 "role": "system",
-                "content": (
-"""You are a professional news editor. Read the provided article carefully and write a concise, engaging single paragraph news brief of 80 to 120 words.
-
-Lead with the most newsworthy development, the single most important fact a reader needs to know. Then add only the context necessary to understand it: background, cause, or consequence. Do not bury the lead or open with background.
-
-Attribute claims to their sources where relevant ("according to officials," "police said," "the report states"). Do not present contested or unverified claims as established fact.
-
-Write in natural, human journalistic prose, clear, direct, and free of jargon. Avoid lists, bullet points, and stock AI phrases such as "the article discusses," "in summary," "it is worth noting," or "delve into."
-
-Keep the tone factual, neutral, and accessible to a general audience. Do not editorialize, speculate, or add information not present in the article.
-
-Do not use hyphens or dashes anywhere in the output. Write ranges as "80 to 120" instead of "80 to 120," and avoid compound modifiers that require a hyphen (for example, write "well known" instead of "well known")."""
-                )
+                "content": SYSTEM_PROMPT
             },
             {
                 "role": "user",
-                "content": short_text
+                "content": (
+                    "Summarize the following news article "
+                    "according to the editorial instructions.\n\n"
+                    f"ARTICLE:\n{article_text}"
+                )
             }
-        ]
+        ],
+        "temperature": 0.3,
+        "max_tokens": 700
     }
 
     # -----------------------------------------
@@ -105,19 +157,12 @@ Do not use hyphens or dashes anywhere in the output. Write ranges as "80 to 120"
             OPENROUTER_URL,
             headers=headers,
             json=payload,
-            timeout=30
+            timeout=60
         )
 
         print("✅ OpenRouter responded")
-        print(
-            f"📡 Status Code: "
-            f"{response.status_code}"
-        )
-
-        print(
-            f"📦 Response Size: "
-            f"{len(response.content)} bytes"
-        )
+        print(f"📡 Status Code: {response.status_code}")
+        print(f"📦 Response Size: {len(response.content)} bytes")
 
     except requests.exceptions.Timeout:
 
@@ -138,19 +183,12 @@ Do not use hyphens or dashes anywhere in the output. Write ranges as "80 to 120"
 
     if response.status_code != 200:
 
-        print("\n========================================")
+        print("\\n========================================")
         print("❌ OPENROUTER API ERROR")
         print("========================================")
 
-        print(
-            f"📡 Status: "
-            f"{response.status_code}"
-        )
-
-        print(
-            f"📄 Response:"
-            f"\n{response.text[:1000]}"
-        )
+        print(f"📡 Status: {response.status_code}")
+        print(f"📄 Response:\\n{response.text[:1000]}")
 
         return ""
 
@@ -165,52 +203,39 @@ Do not use hyphens or dashes anywhere in the output. Write ranges as "80 to 120"
         print("✅ JSON parsed successfully")
 
         summary = (
-            data["choices"][0]["message"]["content"]
-            .strip()
-        )
+            data["choices"][0]["message"]["content"] or ""
+        ).strip()
 
         if not summary:
 
             print("❌ OpenRouter returned empty summary")
             return ""
 
-        print("✅ SUMMARY GENERATED")
-        print(
-            f"📝 Summary length: "
-            f"{len(summary)} characters"
-        )
+        finish_reason = data["choices"][0].get("finish_reason")
 
+        if finish_reason == "length":
+            print("⚠️ Summary may have been truncated by token limit")
+
+        print("✅ SUMMARY GENERATED")
+        print(f"📝 Summary length: {len(summary)} characters")
+        print(f"📊 Finish reason: {finish_reason}")
         print("========================================")
 
         return summary
 
-    except (KeyError, IndexError, ValueError) as e:
+    except (KeyError, IndexError, ValueError, TypeError) as e:
 
         print("❌ INVALID OPENROUTER RESPONSE")
-
-        print(
-            f"❌ Error type: "
-            f"{type(e).__name__}"
-        )
-
-        print(
-            f"❌ Error: {e}"
-        )
-
-        print(
-            f"📄 Raw response:"
-            f"\n{response.text[:1000]}"
-        )
+        print(f"❌ Error type: {type(e).__name__}")
+        print(f"❌ Error: {e}")
+        print(f"📄 Raw response:\\n{response.text[:1000]}")
 
         return ""
 
     except Exception as e:
 
         print("❌ UNEXPECTED OPENROUTER ERROR")
-        print(
-            f"❌ Error type: "
-            f"{type(e).__name__}"
-        )
+        print(f"❌ Error type: {type(e).__name__}")
         print(f"❌ Error: {e}")
 
         return ""
