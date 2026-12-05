@@ -28,6 +28,9 @@ from datetime import datetime
 from market.livestockapi import get_reliance_data
 from auth.auth import auth_bp
 from auth.savedarticles import saved_articles_bp
+from flask import request, jsonify, render_template
+from pipeline.run_pipeline import run_pipeline
+
 # -----------------------------
 # 🔧 Flask App Setup
 # -----------------------------
@@ -314,396 +317,40 @@ def third_page():
     )
 
 
+@app.route("/run_pipeline", methods=["GET", "POST"], endpoint="run_pipeline")
+def pipeline_route():
 
-def _redact(value, limit=500):
-    """Make text safe for the JSON response: mask secret values, cap length."""
-    text = str(value)
-
-    secrets = [PIPELINE_PASSWORD]
-    for name, env_value in os.environ.items():
-        if any(hint in name.upper() for hint in _SENSITIVE_ENV_HINTS):
-            secrets.append(env_value)
-
-    for secret in secrets:
-        if secret and len(secret) >= 4:
-            text = text.replace(secret, "[REDACTED]")
-
-    return text if len(text) <= limit else text[:limit] + "…"
-
-
-def _pipeline_stats(debug_log, fetched, saved, start_time):
-    article_entries = [e for e in debug_log if e["step"].startswith("article[")]
-    return {
-        "articles_fetched": fetched,
-        "articles_saved": saved,
-        "skipped": sum(1 for e in article_entries if e["status"] == "skipped"),
-        "failed": sum(1 for e in article_entries if e["status"] == "failed"),
-        "warnings": sum(1 for e in debug_log if e["status"] == "warning"),
-        "total_elapsed_s": round(time.monotonic() - start_time, 2),
-    }
-
-
-def _pipeline_respond(debug_log, error=None, status_code=None, stats=None):
-    """?debug=1 returns raw JSON for easier debugging."""
-
-    if status_code is None:
-        status_code = 500 if error else 200
-
-    if request.args.get("debug") == "1":
-        payload = {
-            "error": error,
-            "log": debug_log
-        }
-        if stats is not None:
-            payload["stats"] = stats
-        return jsonify(payload), status_code
-
-    return render_template(
-        "pipeline/run_pipeline.html",
-        error=error,
-        debug_log=debug_log,
-    ), status_code
-
-
-@app.route("/run_pipeline", methods=["GET", "POST"])
-def run_pipeline():
-
-    # -----------------------------
-    # GET → Show pipeline page
-    # -----------------------------
+    # Display pipeline page
     if request.method == "GET":
-        return render_template(
-            "pipeline/run_pipeline.html"
-        )
+        return render_template("pipeline/run_pipeline.html")
 
-    # -----------------------------
-    # Check password (unchanged check; response now 401 + JSON in debug mode)
-    # -----------------------------
+    # Check pipeline password
     password = request.form.get("password")
 
-    if password != PIPELINE_PASSWORD:
-        print("❌ Pipeline rejected: Incorrect password")
-
-        return _pipeline_respond(
-            [],
-            error="Incorrect password",
-            status_code=401
-        )
-
-    start_time = time.monotonic()
-    debug_log = []
-    fetched = 0
-
-    def log_step(step, status, detail=""):
-        debug_log.append({
-            "step": step,
-            "status": status,
-            "detail": _redact(detail),
-            "elapsed_s": round(
-                time.monotonic() - start_time,
-                2
-            ),
-        })
-
-        print(f"[{status}] {step}: {detail}")
-
-    log_step("pipeline", "start")
-
-    # -----------------------------
-    # 1. SCRAPE NEWS
-    # -----------------------------
-    log_step("scrape", "start")
+    if password != os.environ.get("PIPELINE_PASSWORD"):
+        return jsonify({
+            "success": False,
+            "message": "Invalid password"
+        }), 401
 
     try:
-        articles = scrape_news()
+        # Execute pipeline
+        result = run_pipeline()
 
-        scraper_errors = getattr(
-            scrape_news,
-            "last_errors",
-            []
-        )
+        return jsonify({
+            "success": True,
+            "message": "Pipeline completed",
+            "data": result
+        })
 
-        if scraper_errors:
-            log_step(
-                "scrape",
-                "warning",
-                f"{len(scraper_errors)} feed error(s)"
-            )
-            # One entry per failing feed (capped) so each can be identified.
-            for feed_error in list(scraper_errors)[:10]:
-                log_step("scrape.feed", "warning", feed_error)
+    except Exception as error:
+        print(f"❌ Pipeline failed: {error}")
 
-        fetched = len(articles) if articles else 0
+        return jsonify({
+            "success": False,
+            "message": str(error)
+        }), 500
 
-        log_step(
-            "scrape",
-            "ok",
-            f"{fetched} article(s) fetched"
-        )
-
-    except Exception as e:
-        log_step(
-            "scrape",
-            "failed",
-            f"{type(e).__name__}: {e}"
-        )
-
-        return _pipeline_respond(
-            debug_log,
-            error=_redact(f"Scraper failed: {e}"),
-            stats=_pipeline_stats(debug_log, fetched, 0, start_time)
-        )
-
-    if not articles:
-        log_step(
-            "scrape",
-            "failed",
-            "0 articles returned"
-        )
-
-        return _pipeline_respond(
-            debug_log,
-            error="No articles were returned by the scraper.",
-            stats=_pipeline_stats(debug_log, fetched, 0, start_time)
-        )
-
-    # -----------------------------
-    # 2. PROCESS ARTICLES
-    # -----------------------------
-    processed = 0
-
-    for index, article in enumerate(
-        articles,
-        start=1
-    ):
-        # Any unexpected exception is recorded and the loop moves on,
-        # so the debug log can still be returned to the browser.
-        try:
-
-            # `or ""` guards against None values (previously an AttributeError).
-            title = (article.get("title") or "").strip()
-            content = (article.get("content") or "").strip()
-            source = article.get("source") or "Unknown"
-            url = article.get("url") or "Unknown"
-
-            if not title:
-                log_step(
-                    f"article[{index}]",
-                    "skipped",
-                    "no title"
-                )
-                continue
-
-            if not content:
-                log_step(
-                    f"article[{index}]",
-                    "skipped",
-                    "no content"
-                )
-                continue
-
-            log_step(
-                f"article[{index}]",
-                "start",
-                f"{source}: {title}"
-            )
-
-            # -----------------------------
-            # 3. CHECK SUPABASE
-            # -----------------------------
-            try:
-                exists = (
-                    supabase
-                    .table("articles")
-                    .select("id")
-                    .eq("title", title)
-                    .execute()
-                )
-
-                matches = exists.data or []
-
-            except Exception as e:
-                log_step(
-                    f"article[{index}]",
-                    "failed",
-                    f"dup-check error: "
-                    f"{type(e).__name__}: {e}"
-                )
-                continue
-
-            if matches:
-                log_step(
-                    f"article[{index}]",
-                    "skipped",
-                    f"duplicate: {title}"
-                )
-                continue
-
-            # -----------------------------
-            # 4. SUMMARIZE
-            # -----------------------------
-            try:
-                summary = summarize_text(content)
-
-                if not summary:
-                    log_step(
-                        f"article[{index}]",
-                        "failed",
-                        "summarizer returned empty result"
-                    )
-                    continue
-
-            except Exception as e:
-                log_step(
-                    f"article[{index}]",
-                    "failed",
-                    f"summarizer error: "
-                    f"{type(e).__name__}: {e}"
-                )
-                continue
-
-            # -----------------------------
-            # 5. GENERATE IMAGE (returns image bytes, nothing saved locally)
-            # -----------------------------
-            try:
-                image_bytes = create_news_image(
-                    title,
-                    summary
-                )
-
-                if not image_bytes:
-                    log_step(
-                        f"article[{index}]",
-                        "failed",
-                        "image generation returned empty result"
-                    )
-                    continue
-
-                if not isinstance(image_bytes, (bytes, bytearray)):
-                    log_step(
-                        f"article[{index}]",
-                        "failed",
-                        f"image generation returned "
-                        f"{type(image_bytes).__name__}, expected bytes"
-                    )
-                    continue
-
-            except Exception as e:
-                log_step(
-                    f"article[{index}]",
-                    "failed",
-                    f"image-gen error: "
-                    f"{type(e).__name__}: {e}"
-                )
-                continue
-
-            # -----------------------------
-            # 6. UPLOAD IMAGE (bytes → Supabase Storage)
-            # -----------------------------
-            try:
-                image_url = upload_image(
-                    image_bytes
-                )
-
-                if not image_url:
-                    log_step(
-                        f"article[{index}]",
-                        "failed",
-                        "image upload returned empty result"
-                    )
-                    continue
-
-            except Exception as e:
-                log_step(
-                    f"article[{index}]",
-                    "failed",
-                    f"image-upload error: "
-                    f"{type(e).__name__}: {e}"
-                )
-                continue
-
-            # -----------------------------
-            # 7. SAVE ARTICLE
-            # -----------------------------
-            try:
-                save_summary_to_db(
-                    title,
-                    summary,
-                    image_url
-                )
-
-                processed += 1
-
-                log_step(
-                    f"article[{index}]",
-                    "ok",
-                    f"saved: {title}"
-                )
-
-            except Exception as e:
-                log_step(
-                    f"article[{index}]",
-                    "failed",
-                    f"db-save error: "
-                    f"{type(e).__name__}: {e}"
-                )
-                continue
-
-            # -----------------------------
-            # 8. CLASSIFY ARTICLE
-            # -----------------------------
-            try:
-                tags = classify_article(title, summary)
-
-                save_tags_to_article(title, tags)
-
-                if tags:
-                    log_step(
-                        f"article[{index}]",
-                        "ok",
-                        f"tags saved: {tags}"
-                    )
-                else:
-                    log_step(
-                        f"article[{index}]",
-                        "warning",
-                        "classifier returned no tags (save was still attempted)"
-                    )
-
-            except Exception as e:
-                log_step(
-                    f"article[{index}]",
-                    "warning",
-                    f"tagging error: {type(e).__name__}: {e}"
-                )
-
-        except Exception as e:
-            log_step(
-                f"article[{index}]",
-                "failed",
-                f"unexpected error: {type(e).__name__}: {e}"
-            )
-            continue
-
-    # -----------------------------
-    # PIPELINE COMPLETE
-    # -----------------------------
-    total_elapsed = round(
-        time.monotonic() - start_time,
-        2
-    )
-
-    log_step(
-        "pipeline",
-        "finished",
-        f"{processed} saved, "
-        f"{total_elapsed}s total"
-    )
-
-    return _pipeline_respond(
-        debug_log,
-        stats=_pipeline_stats(debug_log, fetched, processed, start_time)
-    )
 # -----------------------------
 # 🧠 Editorial (Manual Posts)
 # -----------------------------

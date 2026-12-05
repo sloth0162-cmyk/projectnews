@@ -142,7 +142,7 @@ def generate_summary(text: str):
             }
         ],
         "temperature": 0.3,
-        "max_tokens": 700
+        "max_tokens": 1800
     }
 
     # -----------------------------------------

@@ -1,7 +1,15 @@
+import asyncio
+import aiohttp
 import feedparser
-import requests
+import re
+
+from difflib import SequenceMatcher
 from bs4 import BeautifulSoup
 
+
+# --------------------------------------------------
+# 1. CONFIGURATION
+# --------------------------------------------------
 
 RSS_FEEDS = [
     {
@@ -22,8 +30,18 @@ RSS_FEEDS = [
     },
 ]
 
-MAX_ARTICLES_PER_FEED = 6
-MAX_ARTICLES = 24
+MAX_ARTICLES_PER_FEED = 5
+MAX_ARTICLES = 2
+# Research settings
+MAX_RESEARCH_RESULTS = 3
+MIN_TITLE_SIMILARITY = 0.55
+
+# Maximum number of HTTP requests running at once
+MAX_CONCURRENT_REQUESTS = 5
+
+# Request timeout settings
+RSS_TIMEOUT = 30
+ARTICLE_TIMEOUT = 20
 
 HEADERS = {
     "User-Agent": (
@@ -35,6 +53,7 @@ HEADERS = {
     "Accept-Language": "en-US,en;q=0.9",
 }
 
+# HTML elements that usually contain navigation, scripts or unrelated content
 NOISE_TAGS = [
     "script",
     "style",
@@ -49,46 +68,134 @@ NOISE_TAGS = [
 ]
 
 
+# --------------------------------------------------
+# 2. TEXT CLEANING
+# --------------------------------------------------
+
 def clean_text(value: str) -> str:
+    """
+    Remove HTML tags and unnecessary whitespace from text.
+    """
+
     if not value:
         return ""
 
     soup = BeautifulSoup(value, "html.parser")
+
     return " ".join(soup.get_text(" ", strip=True).split())
 
 
+# --------------------------------------------------
+# 3. RSS CONTENT EXTRACTION
+# --------------------------------------------------
+
 def extract_rss_content(entry) -> str:
     """
-    Extract the richest text available directly inside the RSS/Atom entry.
-    """
-    if getattr(entry, "content", None):
-        for block in entry.content:
-            text = clean_text(block.get("value", ""))
-            if text:
-                return text
+    Extract article text directly from an RSS entry.
 
+    Priority:
+    1. Full RSS content
+    2. RSS summary
+    3. RSS description
+    """
+
+    # First, check whether the RSS entry contains full content
+    if getattr(entry, "content", None):
+
+        for block in entry.content:
+            content = clean_text(block.get("value", ""))
+
+            if content:
+                return content
+
+    # If full content is unavailable, try the summary
     summary = clean_text(getattr(entry, "summary", ""))
+
     if summary:
         return summary
 
+    # Last option: description
     return clean_text(getattr(entry, "description", ""))
 
 
-def fetch_full_article(url: str, rss_fallback: str) -> tuple[str, str]:
+# --------------------------------------------------
+# 4. ASYNC RSS FETCHING
+# --------------------------------------------------
+
+async def fetch_feed(session, feed):
     """
-    Fetch and parse the full article body from the webpage URL.
-    Falls back to RSS content if the site blocks scraping or is paywalled.
-    Returns (content, extraction_mode).
+    Fetch one RSS feed asynchronously.
+
+    Returns:
+        entries, None       -> successful request
+        [], error_message   -> failed request
     """
+
+    source = feed["source"]
+    url = feed["url"]
+
     try:
-        response = requests.get(url, headers=HEADERS, timeout=20)
-        response.raise_for_status()
 
-        soup = BeautifulSoup(response.text, "html.parser")
+        timeout = aiohttp.ClientTimeout(total=RSS_TIMEOUT)
 
+        async with session.get(url, timeout=timeout) as response:
+
+            response.raise_for_status()
+
+            # Read RSS response without blocking other requests
+            rss_data = await response.read()
+
+        # Parse RSS data using feedparser
+        parsed_feed = feedparser.parse(rss_data)
+
+        if not parsed_feed.entries:
+            return [], f"{source}: RSS returned no items"
+
+        return parsed_feed.entries, None
+
+    except asyncio.TimeoutError:
+        return [], f"{source}: request timed out"
+
+    except Exception as error:
+        return [], f"{source}: {type(error).__name__}: {error}"
+
+
+# --------------------------------------------------
+# 5. ASYNC FULL ARTICLE FETCHING
+# --------------------------------------------------
+
+async def fetch_full_article(session, url, rss_fallback, semaphore):
+    """
+    Fetch the original article webpage and extract its paragraphs.
+
+    If the website blocks the request, fails to load, or does not
+    provide enough text, use the RSS content instead.
+
+    Returns:
+        article_text, extraction_mode
+    """
+
+    try:
+
+        # Limit simultaneous article requests
+        async with semaphore:
+
+            timeout = aiohttp.ClientTimeout(total=ARTICLE_TIMEOUT)
+
+            async with session.get(url, timeout=timeout) as response:
+
+                response.raise_for_status()
+
+                html = await response.text(errors="replace")
+
+        # Parse the downloaded webpage
+        soup = BeautifulSoup(html, "html.parser")
+
+        # Remove unwanted HTML elements
         for tag in soup(NOISE_TAGS):
             tag.decompose()
 
+        # Find the most likely article content container
         container = (
             soup.find("article")
             or soup.find(attrs={"role": "main"})
@@ -99,113 +206,272 @@ def fetch_full_article(url: str, rss_fallback: str) -> tuple[str, str]:
         if not container:
             return rss_fallback, "RSS"
 
+        # Extract useful paragraphs
         paragraphs = []
-        seen = set()
+        seen_paragraphs = set()
 
-        for p in container.find_all("p"):
-            text = " ".join(p.get_text(" ", strip=True).split())
-            # Filter short UI/caption lines and duplicate cookie/promo text
-            if len(text) < 45 or text in seen:
+        for paragraph in container.find_all("p"):
+
+            text = " ".join(
+                paragraph.get_text(" ", strip=True).split()
+            )
+
+            # Ignore short UI text and repeated paragraphs
+            if len(text) < 45:
                 continue
-            seen.add(text)
+
+            if text in seen_paragraphs:
+                continue
+
+            seen_paragraphs.add(text)
             paragraphs.append(text)
 
-        full_text = "\n\n".join(paragraphs)
+        full_article_text = "\n\n".join(paragraphs)
 
-        # Use full scraped text only if it provides substantially more detail than RSS
-        if len(full_text) > max(len(rss_fallback), 250):
-            return full_text, "Full Web"
+        # Use webpage content only when it provides more detail
+        # than the RSS fallback.
+        if len(full_article_text) > max(len(rss_fallback), 250):
+
+            return full_article_text, "Full Web"
 
         return rss_fallback, "RSS"
 
     except Exception:
+        # If anything goes wrong, keep the RSS content
         return rss_fallback, "RSS"
 
 
-def fetch_feed(feed: dict):
-    source = feed["source"]
-    url = feed["url"]
+# --------------------------------------------------
+# 6. RESEARCH TITLE MATCHING
+# --------------------------------------------------
 
-    try:
-        response = requests.get(url, headers=HEADERS, timeout=30)
-        response.raise_for_status()
+def normalize_title(title):
+    """
+    Normalize titles before comparing them.
 
-        parsed = feedparser.parse(response.content)
+    Removes punctuation, converts to lowercase
+    and removes unnecessary whitespace.
+    """
 
-        if not parsed.entries:
-            return [], f"{source}: RSS returned no items"
+    title = title.lower()
 
-        return parsed.entries, None
+    title = re.sub(r"[^\w\s]", " ", title)
 
-    except requests.exceptions.Timeout:
-        return [], f"{source}: request timed out"
-
-    except Exception as e:
-        return [], f"{source}: {type(e).__name__}: {e}"
+    return " ".join(title.split())
 
 
-def scrape_news() -> list[dict]:
+def is_related_article(original_title, candidate_title, candidate_content=""):
+    """
+    Determine whether an RSS article covers the same news event.
+
+    Checks:
+    1. Headline similarity.
+    2. Shared keywords in the headline.
+    3. Shared keywords in RSS content/description.
+    """
+
+    original = normalize_title(original_title)
+    candidate = normalize_title(candidate_title)
+    content = normalize_title(candidate_content)
+
+    if not original:
+        return False
+
+    if original == candidate:
+        return True
+
+    # Compare original headline with candidate headline
+    title_similarity = SequenceMatcher(
+        None,
+        original,
+        candidate
+    ).ratio()
+
+    original_words = set(original.split())
+    candidate_words = set(candidate.split())
+    content_words = set(content.split())
+
+    # Keyword overlap in headline
+    title_keyword_similarity = (
+        len(original_words.intersection(candidate_words))
+        / len(original_words)
+    )
+
+    # Keyword overlap in RSS description/content
+    content_keyword_similarity = (
+        len(original_words.intersection(content_words))
+        / len(original_words)
+    )
+
+    return (
+        title_similarity >= MIN_TITLE_SIMILARITY
+        or title_keyword_similarity >= 0.65
+        or content_keyword_similarity >= 0.65
+    )
+
+# 6. MAIN ASYNC SCRAPER
+# --------------------------------------------------
+
+async def scrape_news_async():
+    """
+    Main asynchronous scraping function.
+
+    Workflow:
+    1. Fetch RSS feeds concurrently.
+    2. Process feeds in their original order.
+    3. Collect article candidates.
+    4. Fetch candidate webpages concurrently.
+    5. Select the first two usable articles.
+    """
+
     print("\n🚀 NEWS SCRAPER STARTED")
 
     articles = []
-    seen_urls = set()
     errors = []
+    seen_urls = set()
 
-    for feed in RSS_FEEDS:
-        if len(articles) >= MAX_ARTICLES:
-            break
+    # Prevent too many article requests from running together
+    semaphore = asyncio.Semaphore(MAX_CONCURRENT_REQUESTS)
 
-        source = feed["source"]
-        entries, error = fetch_feed(feed)
+    connector = aiohttp.TCPConnector(
+        limit=MAX_CONCURRENT_REQUESTS
+    )
 
-        if error:
-            errors.append(error)
-            print(f"❌ {error}")
-            continue
+    async with aiohttp.ClientSession(
+        headers=HEADERS,
+        connector=connector,
+    ) as session:
 
-        added_from_source = 0
+        # ------------------------------------------
+        # STEP 1: FETCH ALL RSS FEEDS CONCURRENTLY
+        # ------------------------------------------
 
-        for entry in entries:
-            if len(articles) >= MAX_ARTICLES or added_from_source >= MAX_ARTICLES_PER_FEED:
+        feed_results = await asyncio.gather(
+            *[
+                fetch_feed(session, feed)
+                for feed in RSS_FEEDS
+            ]
+        )
+
+        # ------------------------------------------
+        # STEP 2: COLLECT ARTICLE CANDIDATES
+        # ------------------------------------------
+
+        candidates = []
+
+        # Process feeds in their original order
+        for feed, (entries, error) in zip(RSS_FEEDS, feed_results):
+
+            source = feed["source"]
+
+            if error:
+                errors.append(error)
+                print(f"❌ {error}")
+                continue
+
+            added_from_source = 0
+
+            for entry in entries:
+
+                # Respect the maximum candidates per feed
+                if added_from_source >= MAX_ARTICLES_PER_FEED:
+                    break
+
+                title = clean_text(
+                    getattr(entry, "title", "")
+                )
+
+                link = getattr(entry, "link", "").strip()
+
+                if not title or not link:
+                    continue
+
+                # Remove query parameters and trailing slash
+                # to help identify duplicate article URLs
+                normalized_url = link.split("?")[0].rstrip("/")
+
+                if normalized_url in seen_urls:
+                    continue
+
+                seen_urls.add(normalized_url)
+
+                rss_content = extract_rss_content(entry)
+
+                candidates.append({
+                    "title": title,
+                    "url": link,
+                    "source": source,
+                    "rss_content": rss_content,
+                })
+
+                added_from_source += 1
+
+            if added_from_source == 0:
+                error = f"{source}: no usable articles found"
+                errors.append(error)
+                print(f"⚠️ {error}")
+
+        # ------------------------------------------
+        # STEP 3: FETCH ARTICLE WEBPAGES CONCURRENTLY
+        # ------------------------------------------
+
+        article_tasks = []
+
+        for candidate in candidates:
+
+            task = fetch_full_article(
+                session,
+                candidate["url"],
+                candidate["rss_content"],
+                semaphore,
+            )
+
+            article_tasks.append(task)
+
+        # Wait for all webpage requests to finish
+        article_results = await asyncio.gather(*article_tasks)
+
+        # ------------------------------------------
+        # STEP 4: SELECT THE FIRST TWO ARTICLES
+        # ------------------------------------------
+
+        for candidate, (content, extraction_mode) in zip(
+            candidates,
+            article_results,
+        ):
+
+            if len(articles) >= MAX_ARTICLES:
                 break
 
-            title = clean_text(getattr(entry, "title", ""))
-            link = getattr(entry, "link", "").strip()
-
-            if not title or not link:
-                continue
-
-            normalized_url = link.split("?")[0].rstrip("/")
-            if normalized_url in seen_urls:
-                continue
-
-            rss_text = extract_rss_content(entry)
-            content, mode = fetch_full_article(link, rss_text)
-
             if not content:
-                print(f"⚠️ {source}: no content — {title}")
+                print(
+                    f"⚠️ {candidate['source']}: "
+                    f"no content - {candidate['title']}"
+                )
                 continue
 
-            seen_urls.add(normalized_url)
-            articles.append({
-                "title": title,
-                "url": link,
-                "source": source,
+            article = {
+                "title": candidate["title"],
+                "url": candidate["url"],
+                "source": candidate["source"],
                 "content": content,
-            })
+            }
 
-            added_from_source += 1
-            print(f"✅ Added [{mode} | {len(content)} chars]: {source} - {title}")
+            articles.append(article)
 
-        if added_from_source == 0:
-            error = f"{source}: no usable articles found"
-            errors.append(error)
-            print(f"⚠️ {error}")
+            print(
+                f"✅ Added [{extraction_mode} | {len(content)} chars]: "
+                f"{candidate['source']} - {candidate['title']}"
+            )
 
-    scrape_news.last_errors = errors
+    # ------------------------------------------
+    # STEP 5: SAVE ERRORS AND FINISH
+    # ------------------------------------------
+
+    scrape_news_async.last_errors = errors
 
     print(
-        f"📊 Scraper finished — "
+        f"\n📊 Scraper finished - "
         f"{len(articles)} articles, "
         f"{len(errors)} errors"
     )
@@ -222,4 +488,250 @@ def scrape_news() -> list[dict]:
     return articles[:MAX_ARTICLES]
 
 
+# --------------------------------------------------
+# 7. SEARCH RELATED ARTICLES FOR RESEARCH
+# --------------------------------------------------
+
+async def search_related_articles_async(title, max_results=MAX_RESEARCH_RESULTS):
+    """
+    Search existing RSS feeds for articles covering
+    the same news event.
+
+    Workflow:
+    1. Fetch all RSS feeds concurrently.
+    2. Compare RSS headlines with the original title.
+    3. Collect matching articles.
+    4. Remove duplicate URLs.
+    5. Fetch matching article webpages concurrently.
+    6. Return up to max_results articles.
+
+    This function does not affect normal news scraping.
+    """
+
+    print("\n========================================")
+    print("🔎 ARTICLE RESEARCH STARTED")
+    print("========================================")
+
+    if not title or not title.strip():
+        raise ValueError("Research title cannot be empty")
+
+    candidates = []
+    seen_urls = set()
+    errors = []
+
+    semaphore = asyncio.Semaphore(MAX_CONCURRENT_REQUESTS)
+
+    connector = aiohttp.TCPConnector(
+        limit=MAX_CONCURRENT_REQUESTS
+    )
+
+    async with aiohttp.ClientSession(
+        headers=HEADERS,
+        connector=connector,
+    ) as session:
+
+        # ------------------------------------------
+        # STEP 1: FETCH ALL RSS FEEDS
+        # ------------------------------------------
+
+        print("📡 Fetching research RSS feeds...")
+
+        feed_results = await asyncio.gather(
+            *[
+                fetch_feed(session, feed)
+                for feed in RSS_FEEDS
+            ]
+        )
+        # DEBUG: Display headlines received from each RSS feed
+
+        for feed, (entries, error) in zip(RSS_FEEDS, feed_results):
+            print(f"\n📰 SOURCE: {feed['source']}")
+
+            if error:
+                print(f"❌ {error}")
+                continue
+
+            print(f"RSS entries received: {len(entries)}")
+
+            for entry in entries[:5]:
+                print(
+                        " - ",
+                        clean_text(getattr(entry, "title", ""))
+                        )
+        
+        # ------------------------------------------
+        # STEP 2: FIND RELATED HEADLINES
+        # ------------------------------------------
+
+        for feed, (entries, error) in zip(
+            RSS_FEEDS,
+            feed_results,
+        ):
+
+            source = feed["source"]
+
+            if error:
+                errors.append(error)
+                print(f"⚠️ {error}")
+                continue
+
+            for entry in entries:
+
+                candidate_title = clean_text(
+                    getattr(entry, "title", "")
+                )
+
+                link = getattr(entry, "link", "").strip()
+
+                if not candidate_title or not link:
+                    continue
+
+                if not is_related_article(title, candidate_title):
+                    continue
+                # Extract RSS description/content for matching
+                rss_content = extract_rss_content(entry)
+
+                if not is_related_article(
+                    title,
+                    candidate_title,
+                    rss_content
+                ):
+                    continue
+
+
+                normalized_url = link.split("?")[0].rstrip("/")
+
+                if normalized_url in seen_urls:
+                    continue
+
+                seen_urls.add(normalized_url)
+
+                candidates.append({
+                    "title": candidate_title,
+                    "url": link,
+                    "source": source,
+                    "rss_content": extract_rss_content(entry),
+                })
+
+        print(f"🔎 Matching RSS articles found: {len(candidates)}")
+
+        # ------------------------------------------
+        # STEP 3: FETCH MATCHING ARTICLE CONTENT
+        # ------------------------------------------
+
+        research_tasks = []
+
+        for candidate in candidates:
+
+            task = fetch_full_article(
+                session,
+                candidate["url"],
+                candidate["rss_content"],
+                semaphore,
+            )
+
+            research_tasks.append(task)
+
+        research_results = await asyncio.gather(
+            *research_tasks
+        )
+
+        # ------------------------------------------
+        # STEP 4: BUILD RESEARCH RESULTS
+        # ------------------------------------------
+
+        research_articles = []
+
+        for candidate, (content, extraction_mode) in zip(
+            candidates,
+            research_results,
+        ):
+
+            if not content:
+                continue
+
+            research_articles.append({
+                "title": candidate["title"],
+                "url": candidate["url"],
+                "source": candidate["source"],
+                "content": content,
+                "extraction_mode": extraction_mode,
+            })
+
+            print(
+                f"✅ Research source: {candidate['source']} "
+                f"| {len(content)} characters "
+                f"| {candidate['title']}"
+            )
+
+            if len(research_articles) >= max_results:
+                break
+
+    # ------------------------------------------
+    # STEP 5: FINISH RESEARCH
+    # ------------------------------------------
+
+    search_related_articles_async.last_errors = errors
+
+    print("\n========================================")
+    print(
+        f"📊 Research completed: "
+        f"{len(research_articles)} source(s)"
+    )
+    print("========================================")
+
+    return research_articles
+
+
+# --------------------------------------------------
+# 8. SYNCHRONOUS RESEARCH WRAPPER
+# --------------------------------------------------
+
+def search_related_articles(title, max_results=MAX_RESEARCH_RESULTS):
+    """
+    Synchronous entry point for article_updater.py.
+
+    The actual RSS and webpage requests run asynchronously.
+    """
+
+    results = asyncio.run(
+        search_related_articles_async(
+            title,
+            max_results,
+        )
+    )
+
+    search_related_articles.last_errors = (
+        search_related_articles_async.last_errors
+    )
+
+    return results
+
+
+search_related_articles.last_errors = []
+search_related_articles_async.last_errors = []
+
+# --------------------------------------------------
+# 8. BACKWARD-COMPATIBLE FUNCTION
+# --------------------------------------------------
+
+def scrape_news() -> list[dict]:
+    """
+    Synchronous entry point for the existing pipeline.
+
+    Your run_pipeline.py can continue using:
+
+        articles = scrape_news()
+
+    The actual network scraping runs asynchronously.
+    """
+
+    articles = asyncio.run(scrape_news_async())
+
+    scrape_news.last_errors = scrape_news_async.last_errors
+
+    return articles
+
+
 scrape_news.last_errors = []
+scrape_news_async.last_errors = []
