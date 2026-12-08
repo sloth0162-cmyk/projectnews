@@ -17,7 +17,7 @@ OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
 VALIDATION_TIMEOUT = 60
 VALIDATION_TEMPERATURE = 0.1
-VALIDATION_MAX_TOKENS = 1200
+VALIDATION_MAX_TOKENS = 5500
 
 # Maximum number of characters sent for validation.
 # This is a safety limit, not a target summary length.
@@ -431,36 +431,57 @@ def check_article(title, summary, source_content):
             f"Article validation API error: {error}"
         )
 
+    
     # ----------------------------------------------
     # STEP 5: READ MODEL RESPONSE
     # ----------------------------------------------
 
     try:
-
         data = response.json()
 
-        response_text = (
-            data["choices"][0]["message"]["content"] or ""
-        ).strip()
+        choices = data.get("choices", [])
 
-        if not response_text:
+        if not choices:
+            print("❌ No choices returned by OpenRouter")
+            print("Response:", data)
+            raise ValueError("No choices returned")
 
-            raise ValueError("Empty LLM response")
+        choice = choices[0]
+        message = choice.get("message", {})
 
-        finish_reason = data["choices"][0].get("finish_reason")
+        finish_reason = choice.get("finish_reason")
+        response_text = message.get("content")
+
+        print("🔍 Finish reason:", finish_reason)
+        print("🔍 Message keys:", list(message.keys()))
+        print("🔍 Usage:", data.get("usage"))
+        print("🔍 Provider:", data.get("provider"))
+
+        # Handle text returned as a list of content blocks.
+        if isinstance(response_text, list):
+            response_text = "".join(
+                item.get("text", "")
+                for item in response_text
+                if isinstance(item, dict)
+            )
+
+        if not response_text or not response_text.strip():
+            print("❌ Empty model content")
+            print("Message response:", message)
+
+            raise ValueError(
+                f"Empty LLM response. Finish reason: {finish_reason}"
+            )
 
         if finish_reason == "length":
-
             raise ValueError(
                 "Validation response was truncated by token limit"
             )
 
         result = extract_json(response_text)
-
         result = validate_response_structure(result)
 
     except (KeyError, IndexError, TypeError, ValueError) as error:
-
         raise RuntimeError(
             f"Could not process validation response: {error}"
         )
