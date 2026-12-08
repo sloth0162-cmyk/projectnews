@@ -4,6 +4,7 @@ import time
 
 from agents.scraper_agent import scrape_news
 from agents.summarizer_agent import summarize_text
+from pipeline.validate import validate_article
 from agents.classifier_agent import classify_article, save_tags_to_article
 
 from services.supabase_client import save_summary_to_db, supabase
@@ -115,10 +116,11 @@ def run_pipeline():
     1. Scrape news articles.
     2. Check for duplicate articles.
     3. Generate summaries.
-    4. Generate article images.
-    5. Upload images to Supabase Storage.
-    6. Save articles to Supabase.
-    7. Classify articles and save tags.
+    4. Validate and repair summaries.
+    5. Generate article images.
+    6. Upload images to Supabase Storage.
+    7. Save articles to Supabase.
+    8. Classify articles and save tags.
 
     Returns pipeline data to the Flask route.
     It does not handle HTTP requests or responses.
@@ -355,7 +357,64 @@ def run_pipeline():
                 continue
 
             # --------------------------------------
-            # 8. GENERATE ARTICLE IMAGE
+            # 8. VALIDATE ARTICLE QUALITY
+            # --------------------------------------
+
+            try:
+
+                validation = validate_article(
+                    title,
+                    summary,
+                    content,
+                )
+
+                validation_status = validation.get("status")
+                validation_reason = validation.get("reason", "No reason provided")
+
+                if validation_status != "valid":
+
+                    log_step(
+                        f"article[{index}]",
+                        "skipped" if validation_status == "rejected" else "failed",
+                        f"quality control {validation_status or 'returned an invalid result'}: "
+                        f"{validation_reason}",
+                    )
+
+                    continue
+
+                validated_summary = validation.get("summary")
+
+                if not isinstance(validated_summary, str) or not validated_summary.strip():
+
+                    log_step(
+                        f"article[{index}]",
+                        "failed",
+                        "quality control returned an empty or invalid summary",
+                    )
+
+                    continue
+
+                summary = validated_summary.strip()
+
+                log_step(
+                    f"article[{index}].quality_control",
+                    "ok",
+                    f"passed after {validation.get('attempts', 0)} repair attempt(s): "
+                    f"{validation_reason}",
+                )
+
+            except Exception as error:
+
+                log_step(
+                    f"article[{index}]",
+                    "failed",
+                    f"quality-control error: {type(error).__name__}: {error}",
+                )
+
+                continue
+
+            # --------------------------------------
+            # 9. GENERATE ARTICLE IMAGE
             # --------------------------------------
 
             try:

@@ -1,5 +1,11 @@
 # Changelog
+## Version 3.6
+**Date:** 3-12-2026
 
+# Added
+
+
+# Improved
 ## Version 3.5
 **Date:** 3-12-2026
 

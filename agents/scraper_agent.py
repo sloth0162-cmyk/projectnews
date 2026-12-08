@@ -2,7 +2,7 @@ import asyncio
 import aiohttp
 import feedparser
 import re
-
+import json
 from difflib import SequenceMatcher
 from bs4 import BeautifulSoup
 
@@ -35,9 +35,16 @@ MAX_ARTICLES = 2
 # Research settings
 MAX_RESEARCH_RESULTS = 3
 MIN_TITLE_SIMILARITY = 0.55
+STOPWORDS = {
+    "a", "an", "the", "and", "or", "but", "in", "on", "at", "to", "for",
+    "of", "with", "by", "from", "as", "is", "are", "was", "were", "be",
+    "been", "has", "have", "had", "will", "would", "could", "should",
+    "that", "this", "it", "its", "after", "over", "into", "about", "says",
+    "say", "said", "new", "more", "up", "out", "who", "what", "why", "how",
+}
 
 # Maximum number of HTTP requests running at once
-MAX_CONCURRENT_REQUESTS = 5
+MAX_CONCURRENT_REQUESTS = 8
 
 # Request timeout settings
 RSS_TIMEOUT = 30
@@ -163,6 +170,26 @@ async def fetch_feed(session, feed):
 # --------------------------------------------------
 # 5. ASYNC FULL ARTICLE FETCHING
 # --------------------------------------------------
+def extract_json_ld_body(soup: BeautifulSoup) -> str:
+    """Pull structured articleBody from JSON-LD scripts if present."""
+    for script in soup.find_all("script", type="application/ld+json"):
+        raw = script.string or script.get_text()
+        if not raw:
+            continue
+        try:
+            data = json.loads(raw)
+        except Exception:
+            continue
+
+        items = data if isinstance(data, list) else [data]
+        for item in items:
+            if isinstance(item, dict) and "@graph" in item:
+                items.extend(item["@graph"])
+            if isinstance(item, dict) and isinstance(item.get("articleBody"), str):
+                body = " ".join(item["articleBody"].split())
+                if len(body) > 250:
+                    return body
+    return ""
 
 async def fetch_full_article(session, url, rss_fallback, semaphore):
     """
@@ -190,6 +217,10 @@ async def fetch_full_article(session, url, rss_fallback, semaphore):
 
         # Parse the downloaded webpage
         soup = BeautifulSoup(html, "html.parser")
+        # Try structured JSON-LD articleBody before removing <script> tags
+        json_ld_text = extract_json_ld_body(soup)
+        if len(json_ld_text) > max(len(rss_fallback), 250):
+            return json_ld_text, "Full Web (JSON-LD)"
 
         # Remove unwanted HTML elements
         for tag in soup(NOISE_TAGS):
@@ -260,55 +291,51 @@ def normalize_title(title):
     return " ".join(title.split())
 
 
-def is_related_article(original_title, candidate_title, candidate_content=""):
+def score_related_article(original_title, candidate_title, candidate_content=""):
     """
-    Determine whether an RSS article covers the same news event.
-
-    Checks:
-    1. Headline similarity.
-    2. Shared keywords in the headline.
-    3. Shared keywords in RSS content/description.
+    Return a relevance score (0.0 to 1.0) for how closely a candidate
+    article matches the original headline. Returns 0.0 if unrelated or
+    an exact duplicate of the original headline.
     """
-
     original = normalize_title(original_title)
     candidate = normalize_title(candidate_title)
     content = normalize_title(candidate_content)
 
-    if not original:
-        return False
+    if not original or not candidate:
+        return 0.0
 
+    # Skip the exact same headline (we want corroborating sources, not a copy)
     if original == candidate:
-        return True
+        return 0.0
 
-    # Compare original headline with candidate headline
-    title_similarity = SequenceMatcher(
-        None,
-        original,
-        candidate
-    ).ratio()
+    title_similarity = SequenceMatcher(None, original, candidate).ratio()
 
-    original_words = set(original.split())
-    candidate_words = set(candidate.split())
-    content_words = set(content.split())
+    original_words = {
+        w for w in original.split() if len(w) > 2 and w not in STOPWORDS
+    }
+    if not original_words:
+        return 0.0
 
-    # Keyword overlap in headline
-    title_keyword_similarity = (
-        len(original_words.intersection(candidate_words))
-        / len(original_words)
-    )
+    candidate_words = {
+        w for w in candidate.split() if len(w) > 2 and w not in STOPWORDS
+    }
+    content_words = {
+        w for w in content.split() if len(w) > 2 and w not in STOPWORDS
+    }
 
-    # Keyword overlap in RSS description/content
-    content_keyword_similarity = (
-        len(original_words.intersection(content_words))
-        / len(original_words)
-    )
+    title_overlap = len(original_words & candidate_words) / len(original_words)
+    content_overlap = len(original_words & content_words) / len(original_words)
 
-    return (
+    best_score = max(title_similarity, title_overlap, content_overlap * 0.9)
+
+    if (
         title_similarity >= MIN_TITLE_SIMILARITY
-        or title_keyword_similarity >= 0.65
-        or content_keyword_similarity >= 0.65
-    )
+        or title_overlap >= 0.50
+        or content_overlap >= 0.55
+    ):
+        return round(best_score, 3)
 
+    return 0.0
 # 6. MAIN ASYNC SCRAPER
 # --------------------------------------------------
 
@@ -390,13 +417,17 @@ async def scrape_news_async():
                 # to help identify duplicate article URLs
                 normalized_url = link.split("?")[0].rstrip("/")
 
+                # Skip duplicate article URLs
                 if normalized_url in seen_urls:
                     continue
 
-                seen_urls.add(normalized_url)
-
+                # Extract RSS content for fallback
                 rss_content = extract_rss_content(entry)
 
+                # Mark URL as processed
+                seen_urls.add(normalized_url)
+
+                # Add article to candidate collection
                 candidates.append({
                     "title": title,
                     "url": link,
@@ -405,6 +436,7 @@ async def scrape_news_async():
                 })
 
                 added_from_source += 1
+
 
             if added_from_source == 0:
                 error = f"{source}: no usable articles found"
@@ -585,18 +617,22 @@ async def search_related_articles_async(title, max_results=MAX_RESEARCH_RESULTS)
 
                 if not candidate_title or not link:
                     continue
-
-                if not is_related_article(title, candidate_title):
+                normalized_url = link.split("?")[0].rstrip("/")
+                if normalized_url in seen_urls:
                     continue
-                # Extract RSS description/content for matching
                 rss_content = extract_rss_content(entry)
 
-                if not is_related_article(
-                    title,
-                    candidate_title,
-                    rss_content
-                ):
+                if score_related_article(title, candidate_title, rss_content)<=0:
                     continue
+                # Extract RSS description/content for matching
+                seen_urls.add(normalized_url)
+
+                candidates.append({
+                    "title": candidate_title,
+                    "url":link,
+                    "source":source,
+                    "rss_content":rss_content,
+                })
 
 
                 normalized_url = link.split("?")[0].rstrip("/")
