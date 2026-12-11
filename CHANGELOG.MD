@@ -3,6 +3,10 @@
 **Date:** 3-12-2026
 
 # Added
+1.Added a file that checks wether the article is coorect or not and updates it
+
+Imorved
+Improved the prompting signifcantly
 
 
 # Improved
